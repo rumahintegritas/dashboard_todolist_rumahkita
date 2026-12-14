@@ -188,13 +188,17 @@
         if(!userInp || !passInp) return alert('Isi username dan password!');
 
         btn.innerText = 'Memeriksa...';
-        const { data: user, error } = await db.from('pegawai').select('*').eq('username', userInp).single();
+        const { data, error } = await db.rpc('login_pegawai', { 
+            p_username: userInp, 
+            p_password: passInp 
+        });
         btn.innerText = 'Masuk';
 
-        if (error || !user) return alert('Username tidak ditemukan di database!');
-        if (user.password !== passInp) return alert('Password salah!');
+        if (error || !data || data.length === 0) {
+            return alert('Username tidak ditemukan atau password salah!');
+        }
 
-        currentUser = user; 
+        currentUser = data[0]; 
         document.getElementById('input-password').value = ''; 
         document.getElementById('login-screen').classList.add('hidden'); 
         document.getElementById('dashboard-screen').classList.remove('hidden');
@@ -216,7 +220,7 @@
     document.getElementById('input-password').addEventListener('keypress', function(e) { if(e.key === 'Enter') prosesLogin(); });
 
     async function memuatDataAwal() {
-        const { data: pData, error: pErr } = await db.from('pegawai').select('*').order('id', { ascending: true });
+        const { data: pData, error: pErr } = await db.rpc('get_daftar_pegawai');
         const { data: tData, error: tErr } = await db.from('tugas').select('*').order('created_at', { ascending: false });
 
         if (pErr || tErr) return alert('Gagal menarik data dari database!');
@@ -272,13 +276,15 @@
         if (password.length < 6) return alert('Password minimal 6 karakter!');
 
         btn.innerText = 'Menyimpan...';
-        const { error } = await db.from('pegawai').insert([{ nama: nama, username: username, password: password, role: 'petugas', status_kehadiran: 'Tersedia' }]);
+        const { data: statusRes, error } = await db.rpc('admin_tambah_staf', {
+            p_nama: nama,
+            p_username: username,
+            p_password: password
+        });
         btn.innerText = 'Simpan Akun Baru';
 
-        if (error) {
-            if (error.code === '23505') return alert('Gagal: Username tersebut sudah digunakan!');
-            return alert('Gagal menambahkan pegawai ke database!');
-        }
+        if (error) return alert('Gagal menambahkan pegawai ke database!');
+        if (statusRes === 'DUPLICATE') return alert('Gagal: Username tersebut sudah digunakan!');
 
         await memuatDataAwal(); 
         document.getElementById('input-staf-nama').value = '';
@@ -292,7 +298,7 @@
         const konfirmasi = confirm(`Apakah Anda yakin ingin mereset password milik "${namaPegawai.toUpperCase()}" kembali ke "123456"?`);
         if (!konfirmasi) return;
 
-        const { error } = await db.from('pegawai').update({ password: '123456' }).eq('id', idPegawai);
+        const { error } = await db.rpc('admin_reset_sandi', { p_id: idPegawai });
         
         if (error) {
             return alert('Gagal mereset password ke database Supabase.');
@@ -313,7 +319,7 @@
         const { error: errUpdate } = await db.from('tugas').update({ pegawai_id: null }).eq('pegawai_id', idPegawai);
         if (errUpdate) return alert('Gagal memproses pengalihan tugas.');
 
-        const { error: errDelete } = await db.from('pegawai').delete().eq('id', idPegawai);
+        const { error: errDelete } = await db.rpc('admin_hapus_staf', { p_id: idPegawai });
         if (errDelete) return alert('Gagal menghapus akun pegawai dari sistem.');
         
         if (filterPicId === idPegawai) filterPicId = null;
@@ -326,11 +332,24 @@
     function bukaModalPassword() { document.getElementById('input-pass-lama').value = ''; document.getElementById('input-pass-baru').value = ''; document.getElementById('input-pass-konfirm').value = ''; document.getElementById('modal-password').classList.remove('hidden'); }
     function tutupModalPassword() { document.getElementById('modal-password').classList.add('hidden'); }
     async function simpanPasswordBaru() {
-        const l = document.getElementById('input-pass-lama').value, b = document.getElementById('input-pass-baru').value, k = document.getElementById('input-pass-konfirm').value;
-        if (l !== currentUser.password) return alert('Password Lama tidak sesuai!'); if (b.length < 6) return alert('Minimal 6 karakter!'); if (b !== k) return alert('Konfirmasi tidak cocok!');
-        const { error } = await db.from('pegawai').update({ password: b }).eq('id', currentUser.id);
-        if (error) return alert('Gagal memperbarui password di database!');
-        currentUser.password = b; alert('Password berhasil diubah!'); tutupModalPassword();
+        const l = document.getElementById('input-pass-lama').value;
+        const b = document.getElementById('input-pass-baru').value;
+        const k = document.getElementById('input-pass-konfirm').value;
+
+        if (b.length < 6) return alert('Minimal 6 karakter!'); 
+        if (b !== k) return alert('Konfirmasi tidak cocok!');
+
+        const { data: berhasil, error } = await db.rpc('ubah_password_mandiri', {
+            p_id: currentUser.id,
+            p_pass_lama: l,
+            p_pass_baru: b
+        });
+
+        if (error) return alert('Gagal menghubungi server database!');
+        if (!berhasil) return alert('Password Lama tidak sesuai!');
+
+        alert('Password berhasil diubah!'); 
+        tutupModalPassword();
     }
 
     function resetSemuaFilter() { filterStatus = 'Semua'; filterPicId = null; updateJudulTabel(); renderDashboard(); }
