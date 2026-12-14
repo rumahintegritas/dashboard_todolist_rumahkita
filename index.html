@@ -87,6 +87,7 @@
                             <th class="p-4 font-bold border-b w-1/6">Status</th>
                             <th class="p-4 font-bold border-b w-1/5">Riwayat Waktu</th>
                             <th class="p-4 font-bold border-b w-1/4">Keterangan / Progres</th>
+                            <th id="th-aksi" class="p-4 font-bold border-b text-center hidden">Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="task-list" class="text-sm"></tbody>
@@ -263,6 +264,7 @@
         
         document.getElementById('btn-tambah').classList.toggle('hidden', currentUser.role !== 'admin');
         document.getElementById('btn-kelola-staf').classList.toggle('hidden', currentUser.role !== 'admin');
+        document.getElementById('th-aksi').classList.toggle('hidden', currentUser.role !== 'admin');
         
         await memuatDataAwal();
     }
@@ -366,7 +368,7 @@
     function batalModalHold() {
         activeHoldTaskId = null;
         document.getElementById('modal-hold').classList.add('hidden');
-        renderDashboard(); // Kembalikan dropdown ke status sebelumnya jika batal
+        renderDashboard();
     }
 
     async function simpanAlasanHold() {
@@ -395,6 +397,20 @@
 
         activeHoldTaskId = null;
         document.getElementById('modal-hold').classList.add('hidden');
+        await memuatDataAwal();
+    }
+
+    // --- HAPUS TUGAS (KHUSUS ADMIN) ---
+    async function hapusTugas(taskId) {
+        const task = tugasList.find(t => t.id === taskId);
+        if (!task || currentUser.role !== 'admin') return;
+
+        const konfirmasi = confirm(`YAKIN HAPUS DISPOSISI INI?\n\n"${task.judul_tugas}"\n\nData yang dihapus tidak dapat dikembalikan.`);
+        if (!konfirmasi) return;
+
+        const { error } = await db.from('tugas').delete().eq('id', taskId);
+        if (error) return alert('Gagal menghapus disposisi dari database!');
+
         await memuatDataAwal();
     }
 
@@ -548,7 +564,7 @@
             let cardStyle = canInteract ? (filterPicId === p.id ? 'bg-blue-50 border-blue-400 ring-2 ring-blue-400 ring-offset-1' : (tugasAktif > 3 ? 'bg-red-50 border-red-300' : 'bg-white border-gray-200')) : 'border-gray-200';
             let cursorStyle = canInteract ? 'cursor-pointer hover:shadow-md hover:border-blue-300' : 'cursor-not-allowed opacity-40 grayscale bg-gray-100';
             let meBadge = (currentUser.id === p.id && currentUser.role !== 'admin') ? `<span class="text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-bold ml-2 shadow-sm">ANDA</span>` : '';
-            let overloadBadge = (tugasAktif > 3 && canInteract) ? `<span class="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full font-bold ml-2">OVERLOAD</span>` : '';
+            let overloadBadge = (tugasAktif > 8 && canInteract) ? `<span class="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full font-bold ml-2">OVERLOAD</span>` : '';
             
             teamList.innerHTML += `<div class="flex justify-between items-center p-4 border rounded-xl transition-all duration-300 ${cardStyle} ${cursorStyle}" onclick="toggleFilterPic(${p.id})">
                 <div><div class="font-bold text-gray-800 flex items-center">${p.nama} ${overloadBadge} ${meBadge}</div><div class="mt-1"><span class="text-xs px-2.5 py-1 rounded-md border font-medium ${statusColor}">${p.status_kehadiran}</span></div></div>
@@ -563,7 +579,7 @@
         if (filterStatus !== 'Semua') filteredTugas = filteredTugas.filter(t => t.status === filterStatus); else filteredTugas = filteredTugas.filter(t => t.status !== 'Selesai');
         if (filterPicId !== null) filteredTugas = filteredTugas.filter(t => t.pegawai_id === filterPicId);
         
-        if(filteredTugas.length === 0) { taskList.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-500">Tidak ada data pekerjaan.</td></tr>`; return; }
+        if(filteredTugas.length === 0) { taskList.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-500">Tidak ada data pekerjaan.</td></tr>`; return; }
 
         filteredTugas.forEach(t => {
             const pic = pegawaiList.find(p => p.id === t.pegawai_id); const namaPic = pic ? pic.nama : '<span class="text-red-500 font-bold">Belum di-assign</span>';
@@ -620,20 +636,27 @@
             let keteranganHTML = keteranganParts.length > 0
                 ? `<div class="space-y-2">${keteranganParts.join('')}</div>`
                 : `<span class="text-gray-400">-</span>`;
+
+            const tombolHapusHTML = currentUser.role === 'admin' 
+                ? `<td class="p-4 align-top text-center">
+                       <button onclick="hapusTugas(${t.id})" class="text-xs bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 px-2.5 py-1.5 rounded-md font-bold transition-colors shadow-sm" title="Hapus disposisi ini">Hapus</button>
+                   </td>` 
+                : '';
             
             taskList.innerHTML += `<tr class="border-b hover:bg-gray-50">
                 <td class="p-4 align-top"><div class="font-semibold text-gray-800 leading-tight">${escapeHTML(t.judul_tugas)}</div><div class="text-xs text-blue-600 font-bold mt-1 uppercase">${escapeHTML(t.kategori)}</div></td>
                 <td class="p-4 align-top font-medium text-gray-800">${namaPic}</td>
                 <td class="p-4 align-top">${statusHTML}</td>
                 <td class="p-4 align-top">${historyHTML}</td>
-                <td class="p-4 align-top text-sm">${keteranganHTML}</td></tr>`;
+                <td class="p-4 align-top text-sm">${keteranganHTML}</td>
+                ${tombolHapusHTML}
+            </tr>`;
         });
     }
 
     async function updateStatus(taskId, newStatus) {
         const currentTask = tugasList.find(t => t.id === taskId); if (!currentTask) return;
         
-        // Jika dipilih Hold, buka Modal Alasan Hold (bukan prompt standar)
         if (newStatus === 'Hold') {
             bukaModalHold(taskId);
             return;
