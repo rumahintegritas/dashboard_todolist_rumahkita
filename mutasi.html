@@ -7,6 +7,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
     <style>
         select {
             -webkit-appearance: none; -moz-appearance: none; appearance: none;
@@ -64,6 +66,10 @@
             </div>
             <a href="index.html" class="bg-slate-800 text-white px-4 py-2.5 rounded-lg hover:bg-slate-900 text-sm font-medium transition shadow-sm">← Ke To-Do List</a>
             <button onclick="muatDataMutasi()" class="bg-white text-slate-700 border border-slate-300 px-4 py-2.5 rounded-lg hover:bg-slate-100 text-sm font-medium transition shadow-sm">↻ Segarkan</button>
+            <button onclick="exportKePDF()" class="bg-rose-600 text-white px-4 py-2.5 rounded-lg hover:bg-rose-700 text-sm font-bold transition shadow-sm flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                Export PDF
+            </button>
             <button onclick="exportKeExcel()" class="bg-emerald-600 text-white px-4 py-2.5 rounded-lg hover:bg-emerald-700 text-sm font-bold transition shadow-sm flex items-center gap-1.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                 Export Excel (.xlsx)
@@ -583,6 +589,174 @@
 
         tutupModalDetail();
         await muatDataMutasi();
+    }
+
+    // --- EXPORT KE PDF PRESISI (A4 LANDSCAPE, TANPA BLOK TANDA TANGAN) ---
+    function exportKePDF() {
+        const dataExport = getFilteredData();
+        if (dataExport.length === 0) return alert('Tidak ada data untuk dicetak ke PDF!');
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+            orientation: 'landscape',
+            unit: 'mm',
+            format: 'a4'
+        });
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const marginX = 12;
+
+        // Kop / Judul Dokumen
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(15, 23, 42);
+        doc.text('REKAPITULASI USULAN MUTASI INTERNAL ASN', pageWidth / 2, 13, { align: 'center' });
+
+        doc.setFontSize(10);
+        doc.setTextColor(51, 65, 85);
+        doc.text('BIRO ORGANISASI DAN SUMBER DAYA MANUSIA — KEMENTERIAN SOSIAL REPUBLIK INDONESIA', pageWidth / 2, 18.5, { align: 'center' });
+
+        // Garis Pemisah Header
+        doc.setDrawColor(30, 64, 175);
+        doc.setLineWidth(0.6);
+        doc.line(marginX, 21.5, pageWidth - marginX, 21.5);
+
+        // Info Filter & Waktu Cetak
+        const nowStr = new Date().toLocaleDateString('id-ID', {
+            day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        const labelStatus = filterStatus === 'Semua' ? 'Semua Status' : `Status: ${filterStatus}`;
+        const statusPegVal = document.getElementById('filter-status-peg').value;
+        const labelPeg = statusPegVal === 'Semua' ? 'PNS & PPPK' : statusPegVal;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(71, 85, 105);
+        doc.text(`Filter: ${labelStatus} (${labelPeg})  |  Total Data: ${dataExport.length} Usulan`, marginX, 26);
+        doc.text(`Dicetak pada: ${nowStr} WIB`, pageWidth - marginX, 26, { align: 'right' });
+
+        // Susun Baris Tabel
+        const bodyRows = dataExport.map((m, idx) => {
+            const pic = pegawaiList.find(p => p.id === m.pegawai_id);
+            const identitas = [
+                m.nama_asn || m.judul_tugas,
+                m.nip ? `NIP/NI: ${m.nip}` : '',
+                m.status_pegawai ? `(${m.status_pegawai})` : ''
+            ].filter(Boolean).join('\n');
+
+            const asal = [
+                m.jabatan_lama || '-',
+                m.satker_lama ? `Unit: ${m.satker_lama}` : ''
+            ].filter(Boolean).join('\n');
+
+            const tujuanLines = [
+                m.jabatan_baru || '-',
+                m.satker_tujuan ? `Unit: ${m.satker_tujuan}` : '',
+                m.usulan_perubahan_satker ? `Pengalihan: ${m.usulan_perubahan_satker}` : ''
+            ].filter(Boolean).join('\n');
+
+            const prosesLines = [];
+            if (m.status === 'Hold' && m.alasan_hold) {
+                prosesLines.push(`[HOLD] ${m.alasan_hold}`);
+            }
+            if (m.keterangan_proses) {
+                prosesLines.push(m.keterangan_proses);
+            }
+            if (m.catatan_mutasi) {
+                prosesLines.push(`Ket: ${m.catatan_mutasi}`);
+            }
+            const prosesStr = prosesLines.length > 0 ? prosesLines.join('\n') : '-';
+
+            return [
+                idx + 1,
+                identitas,
+                asal,
+                tujuanLines,
+                m.alasan_mutasi || '-',
+                prosesStr,
+                pic ? pic.nama : '-',
+                m.status || '-'
+            ];
+        });
+
+        doc.autoTable({
+            startY: 29,
+            margin: { left: marginX, right: marginX, top: 14, bottom: 14 },
+            head: [[
+                'No',
+                'Nama & NIP / NI PPPK',
+                'Jabatan & Satker Asal',
+                'Jabatan & Satker Tujuan',
+                'Alasan Mutasi',
+                'Proses Dokumen & Keterangan',
+                'PIC',
+                'Status'
+            ]],
+            body: bodyRows,
+            theme: 'grid',
+            rowPageBreak: 'avoid',
+            styles: {
+                font: 'helvetica',
+                fontSize: 7.2,
+                cellPadding: 2,
+                textColor: [30, 41, 59],
+                lineColor: [203, 213, 225],
+                lineWidth: 0.2,
+                valign: 'top',
+                overflow: 'linebreak'
+            },
+            headStyles: {
+                fillColor: [30, 58, 138],
+                textColor: [255, 255, 255],
+                fontStyle: 'bold',
+                halign: 'center',
+                valign: 'middle',
+                fontSize: 7.5
+            },
+            alternateRowStyles: {
+                fillColor: [248, 250, 252]
+            },
+            columnStyles: {
+                0: { cellWidth: 8, halign: 'center' },
+                1: { cellWidth: 38 },
+                2: { cellWidth: 42 },
+                3: { cellWidth: 42 },
+                4: { cellWidth: 50 },
+                5: { cellWidth: 53 },
+                6: { cellWidth: 20, halign: 'center' },
+                7: { cellWidth: 20, halign: 'center', fontStyle: 'bold' }
+            },
+            didParseCell: function (data) {
+                if (data.section === 'body' && data.column.index === 7) {
+                    const val = data.cell.raw;
+                    if (val === 'Selesai') data.cell.styles.textColor = [5, 150, 105];
+                    else if (val === 'Berproses') data.cell.styles.textColor = [29, 78, 216];
+                    else if (val === 'Hold') data.cell.styles.textColor = [194, 65, 12];
+                }
+            },
+            didDrawPage: function () {
+                const pageCount = doc.internal.getNumberOfPages();
+                const currentPage = doc.internal.getCurrentPageInfo().pageNumber;
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.5);
+                doc.setTextColor(100, 116, 139);
+                doc.text(
+                    'Sistem Monitoring Mutasi Internal — Biro OSDM Kementerian Sosial RI',
+                    marginX,
+                    pageHeight - 7
+                );
+                doc.text(
+                    `Halaman ${currentPage} dari ${pageCount}`,
+                    pageWidth - marginX,
+                    pageHeight - 7,
+                    { align: 'right' }
+                );
+            }
+        });
+
+        const tgl = new Date().toISOString().slice(0, 10);
+        doc.save(`Rekap_Mutasi_Internal_OSDM_${tgl}.pdf`);
     }
 
     // --- EXPORT KE EXCEL (.XLSX) SESUAI FORMAT ASLI ---
