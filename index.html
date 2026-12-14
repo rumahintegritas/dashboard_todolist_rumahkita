@@ -199,18 +199,117 @@
     </div>
 </div>
 
-<!-- ================= MODAL TAMBAH TUGAS ================= -->
-<div id="modal-tambah" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 mx-4">
-        <div class="flex justify-between items-center mb-6"><h3 class="text-2xl font-bold text-gray-800">Form Disposisi Baru</h3><button onclick="tutupModalTugas()" class="text-gray-400 hover:text-red-500 text-2xl font-bold">&times;</button></div>
-        <div class="space-y-5">
-            <div><label class="block text-sm font-semibold text-gray-700 mb-1">Judul Dokumen / Pekerjaan</label><input type="text" id="input-judul" class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none"></div>
-            <div class="grid grid-cols-2 gap-4">
-                <div><label class="block text-sm font-semibold text-gray-700 mb-1">Kategori</label><select id="input-kategori" class="w-full border border-gray-300 rounded-lg p-2.5 bg-white"><option value="Mutasi">Mutasi</option><option value="Nota Dinas">Nota Dinas</option><option value="Penugasan ASN">Penugasan ASN</option><option value="Undangan">Undangan</option></select></div>
-                <div><label class="block text-sm font-semibold text-gray-700 mb-1">Tugaskan Ke (PIC)</label><select id="input-pic" class="w-full border border-gray-300 rounded-lg p-2.5 bg-white"></select></div>
+<!-- ================= MODAL TAMBAH TUGAS (TERINTEGRASI MUTASI) ================= -->
+<div id="modal-tambah" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="flex justify-between items-center p-6 border-b">
+            <h3 class="text-2xl font-bold text-gray-800">Form Disposisi Baru</h3>
+            <button onclick="tutupModalTugas()" class="text-gray-400 hover:text-red-500 text-2xl font-bold leading-none">&times;</button>
+        </div>
+
+        <div class="p-6 overflow-y-auto custom-scroll flex-1 space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Kategori Disposisi</label>
+                    <select id="input-kategori" onchange="toggleFormMutasi()" class="w-full border border-gray-300 rounded-lg p-2.5 bg-white font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="Mutasi">Mutasi</option>
+                        <option value="Nota Dinas">Nota Dinas</option>
+                        <option value="Penugasan ASN">Penugasan ASN</option>
+                        <option value="Undangan">Undangan</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-1">Tugaskan Ke (PIC)</label>
+                    <select id="input-pic" class="w-full border border-gray-300 rounded-lg p-2.5 bg-white focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Judul Dokumen / Pekerjaan <span id="label-judul-opsional" class="text-xs font-normal text-blue-600">(Boleh dikosongkan utk Mutasi, otomatis dirangkai)</span></label>
+                <input type="text" id="input-judul" class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Masukkan judul disposisi...">
+            </div>
+
+            <!-- PANEL KHUSUS DATA MUTASI INTERNAL -->
+            <div id="panel-form-mutasi" class="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-4">
+                <div class="flex items-center justify-between border-b border-blue-200 pb-2">
+                    <span class="text-xs font-bold text-blue-800 uppercase tracking-wider">Detail Data Usulan Mutasi Internal</span>
+                    <span class="text-[11px] text-blue-600">Otomatis tersinkron ke Modul Monitoring Mutasi</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Lengkap ASN <span class="text-red-500">*</span></label>
+                        <input type="text" id="mut-nama" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nama lengkap tanpa/dengan gelar">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Status Pegawai</label>
+                        <select id="mut-status-pegawai" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white outline-none">
+                            <option value="PNS">PNS</option>
+                            <option value="PPPK">PPPK</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">NIP / NI PPPK</label>
+                        <input type="text" id="mut-nip" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="18 digit NIP / NI PPPK">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">No. WhatsApp / HP</label>
+                        <input type="text" id="mut-wa" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Contoh: 081234567890">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Jabatan Lama</label>
+                        <input type="text" id="mut-jab-lama" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Jabatan saat ini">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Satker Lama / Asal</label>
+                        <input type="text" id="mut-sat-lama" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Unit kerja asal">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Jabatan Baru</label>
+                        <input type="text" id="mut-jab-baru" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Jabatan yang dituju">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Satker Baru / Tujuan</label>
+                        <input type="text" id="mut-sat-tujuan" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Unit kerja tujuan">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Alasan Mutasi</label>
+                    <textarea id="mut-alasan" rows="2" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Contoh: Mengikuti domisili suami/istri, kebutuhan organisasi, dll."></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Usulan Perubahan Satker Tujuan (Opsional)</label>
+                        <input type="text" id="mut-usulan-perubahan" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white outline-none" placeholder="Jika ada pengalihan satker tujuan">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Link Dokumen (Google Drive / SIKD)</label>
+                        <input type="text" id="mut-link" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white outline-none" placeholder="https://...">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Keterangan Awal Mutasi (Opsional)</label>
+                    <input type="text" id="mut-catatan" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white outline-none" placeholder="Contoh: Surat baru tembusan, menunggu pengantar Setditjen...">
+                </div>
             </div>
         </div>
-        <div class="mt-8 flex justify-end gap-3 border-t pt-4"><button onclick="tutupModalTugas()" class="px-5 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200">Batal</button><button onclick="simpanTugasBaru()" class="px-5 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700">Simpan Disposisi</button></div>
+
+        <div class="p-6 flex justify-end gap-3 border-t bg-gray-50">
+            <button onclick="tutupModalTugas()" class="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-100">Batal</button>
+            <button onclick="simpanTugasBaru()" id="btn-simpan-tugas" class="px-5 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 shadow">Simpan Disposisi</button>
+        </div>
     </div>
 </div>
 
@@ -564,7 +663,7 @@
             let cardStyle = canInteract ? (filterPicId === p.id ? 'bg-blue-50 border-blue-400 ring-2 ring-blue-400 ring-offset-1' : (tugasAktif > 3 ? 'bg-red-50 border-red-300' : 'bg-white border-gray-200')) : 'border-gray-200';
             let cursorStyle = canInteract ? 'cursor-pointer hover:shadow-md hover:border-blue-300' : 'cursor-not-allowed opacity-40 grayscale bg-gray-100';
             let meBadge = (currentUser.id === p.id && currentUser.role !== 'admin') ? `<span class="text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-bold ml-2 shadow-sm">ANDA</span>` : '';
-            let overloadBadge = (tugasAktif > 8 && canInteract) ? `<span class="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full font-bold ml-2">OVERLOAD</span>` : '';
+            let overloadBadge = (tugasAktif > 10 && canInteract) ? `<span class="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full font-bold ml-2">OVERLOAD</span>` : '';
             
             teamList.innerHTML += `<div class="flex justify-between items-center p-4 border rounded-xl transition-all duration-300 ${cardStyle} ${cursorStyle}" onclick="toggleFilterPic(${p.id})">
                 <div><div class="font-bold text-gray-800 flex items-center">${p.nama} ${overloadBadge} ${meBadge}</div><div class="mt-1"><span class="text-xs px-2.5 py-1 rounded-md border font-medium ${statusColor}">${p.status_kehadiran}</span></div></div>
@@ -605,7 +704,6 @@
             // --- LOGIKA TAMPILAN KETERANGAN & TOMBOL PROGRES / HOLD ---
             let keteranganParts = [];
 
-            // 1. Jika status Hold, tampilkan alasan hold + tombol edit alasan (untuk PIC/Admin)
             if (t.status === 'Hold') {
                 const teksAlasan = t.alasan_hold ? escapeHTML(t.alasan_hold) : '<span class="italic text-orange-500">Belum ada alasan hold</span>';
                 const btnEditHold = canEdit 
@@ -619,12 +717,10 @@
                 `);
             }
 
-            // 2. Tampilkan riwayat keterangan progres jika ada
             if (t.keterangan_proses && t.keterangan_proses.trim() !== '') {
                 keteranganParts.push(`<div class="text-xs text-gray-700 bg-blue-50/70 border border-blue-100 rounded-md p-2 whitespace-pre-line leading-relaxed">${escapeHTML(t.keterangan_proses)}</div>`);
             }
 
-            // 3. Tombol tambah keterangan HANYA muncul jika status == 'Berproses' DAN user adalah PIC atau Admin
             if (t.status === 'Berproses' && canEdit) {
                 keteranganParts.push(`
                     <button onclick="bukaModalProgres(${t.id})" class="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-100 hover:bg-blue-600 hover:text-white px-2.5 py-1 rounded-md transition-colors shadow-sm">
@@ -642,9 +738,16 @@
                        <button onclick="hapusTugas(${t.id})" class="text-xs bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 px-2.5 py-1.5 rounded-md font-bold transition-colors shadow-sm" title="Hapus disposisi ini">Hapus</button>
                    </td>` 
                 : '';
+
+            const badgeNip = (t.kategori === 'Mutasi' && t.nip) 
+                ? `<span class="text-[11px] text-gray-500 font-normal ml-1.5">(NIP: ${escapeHTML(t.nip)})</span>` 
+                : '';
             
             taskList.innerHTML += `<tr class="border-b hover:bg-gray-50">
-                <td class="p-4 align-top"><div class="font-semibold text-gray-800 leading-tight">${escapeHTML(t.judul_tugas)}</div><div class="text-xs text-blue-600 font-bold mt-1 uppercase">${escapeHTML(t.kategori)}</div></td>
+                <td class="p-4 align-top">
+                    <div class="font-semibold text-gray-800 leading-tight">${escapeHTML(t.judul_tugas)}</div>
+                    <div class="text-xs text-blue-600 font-bold mt-1 uppercase">${escapeHTML(t.kategori)}${badgeNip}</div>
+                </td>
                 <td class="p-4 align-top font-medium text-gray-800">${namaPic}</td>
                 <td class="p-4 align-top">${statusHTML}</td>
                 <td class="p-4 align-top">${historyHTML}</td>
@@ -677,20 +780,90 @@
         await memuatDataAwal();
     }
 
-    function bukaModalTugas() {
-        const picDropdown = document.getElementById('input-pic'); picDropdown.innerHTML = '<option value="">-- Kosongkan (Belum assign) --</option>';
-        pegawaiList.forEach(p => { if (p.role === 'admin') return; let note = p.status_kehadiran === 'Dinas Luar' ? ' (Dinas Luar)' : ''; picDropdown.innerHTML += `<option value="${p.id}">${p.nama}${note}</option>`; });
-        document.getElementById('input-judul').value = ''; document.getElementById('modal-tambah').classList.remove('hidden');
+    // --- FORM TAMBAH TUGAS & TOGGLE MUTASI ---
+    function toggleFormMutasi() {
+        const kat = document.getElementById('input-kategori').value;
+        const isMutasi = kat === 'Mutasi';
+        document.getElementById('panel-form-mutasi').classList.toggle('hidden', !isMutasi);
+        document.getElementById('label-judul-opsional').classList.toggle('hidden', !isMutasi);
     }
+
+    function bukaModalTugas() {
+        const picDropdown = document.getElementById('input-pic'); 
+        picDropdown.innerHTML = '<option value="">-- Kosongkan (Belum assign) --</option>';
+        pegawaiList.forEach(p => { 
+            if (p.role === 'admin') return; 
+            let note = p.status_kehadiran === 'Dinas Luar' ? ' (Dinas Luar)' : ''; 
+            picDropdown.innerHTML += `<option value="${p.id}">${p.nama}${note}</option>`; 
+        });
+
+        document.getElementById('input-kategori').value = 'Mutasi';
+        document.getElementById('input-judul').value = '';
+        ['mut-nama', 'mut-nip', 'mut-wa', 'mut-jab-lama', 'mut-sat-lama', 'mut-jab-baru', 'mut-sat-tujuan', 'mut-alasan', 'mut-usulan-perubahan', 'mut-link', 'mut-catatan'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+        document.getElementById('mut-status-pegawai').value = 'PNS';
+        toggleFormMutasi();
+
+        document.getElementById('modal-tambah').classList.remove('hidden');
+    }
+
     function tutupModalTugas() { document.getElementById('modal-tambah').classList.add('hidden'); }
+
     async function simpanTugasBaru() {
-        const judul = document.getElementById('input-judul').value; const kategori = document.getElementById('input-kategori').value; const picId = document.getElementById('input-pic').value;
-        if (judul.trim() === '') return alert('Judul dokumen wajib diisi!');
-        
-        const { error } = await db.from('tugas').insert([{ judul_tugas: judul, kategori: kategori, pegawai_id: picId ? parseInt(picId) : null }]);
+        const kategori = document.getElementById('input-kategori').value;
+        const picId = document.getElementById('input-pic').value;
+        let judul = document.getElementById('input-judul').value.trim();
+
+        let payload = {
+            kategori: kategori,
+            pegawai_id: picId ? parseInt(picId) : null
+        };
+
+        if (kategori === 'Mutasi') {
+            const namaAsn = document.getElementById('mut-nama').value.trim();
+            if (!namaAsn) return alert('Nama Lengkap ASN wajib diisi untuk kategori Mutasi!');
+
+            const satLama = document.getElementById('mut-sat-lama').value.trim();
+            const satTujuan = document.getElementById('mut-sat-tujuan').value.trim();
+
+            if (!judul) {
+                if (satLama && satTujuan) {
+                    judul = `Permohonan Mutasi Internal an. ${namaAsn} dari ${satLama} ke ${satTujuan}`;
+                } else if (satTujuan) {
+                    judul = `Permohonan Mutasi Internal an. ${namaAsn} ke ${satTujuan}`;
+                } else {
+                    judul = `Permohonan Mutasi Internal an. ${namaAsn}`;
+                }
+            }
+
+            payload.judul_tugas = judul;
+            payload.nama_asn = namaAsn;
+            payload.status_pegawai = document.getElementById('mut-status-pegawai').value;
+            payload.nip = document.getElementById('mut-nip').value.trim() || null;
+            payload.no_wa = document.getElementById('mut-wa').value.trim() || null;
+            payload.jabatan_lama = document.getElementById('mut-jab-lama').value.trim() || null;
+            payload.satker_lama = satLama || null;
+            payload.jabatan_baru = document.getElementById('mut-jab-baru').value.trim() || null;
+            payload.satker_tujuan = satTujuan || null;
+            payload.alasan_mutasi = document.getElementById('mut-alasan').value.trim() || null;
+            payload.usulan_perubahan_satker = document.getElementById('mut-usulan-perubahan').value.trim() || null;
+            payload.link_dokumen = document.getElementById('mut-link').value.trim() || null;
+            payload.catatan_mutasi = document.getElementById('mut-catatan').value.trim() || null;
+        } else {
+            if (!judul) return alert('Judul dokumen wajib diisi!');
+            payload.judul_tugas = judul;
+        }
+
+        const btn = document.getElementById('btn-simpan-tugas');
+        btn.innerText = 'Menyimpan...';
+        const { error } = await db.from('tugas').insert([payload]);
+        btn.innerText = 'Simpan Disposisi';
+
         if (error) return alert('Gagal menambahkan tugas ke database!');
 
-        tutupModalTugas(); await memuatDataAwal();
+        tutupModalTugas(); 
+        await memuatDataAwal();
     }
 </script>
 </body>
