@@ -16,6 +16,13 @@
         .custom-scroll::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
         .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
         .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        @keyframes highlightRow {
+            0% { background-color: #fef08a; }
+            100% { background-color: transparent; }
+        }
+        .row-updated {
+            animation: highlightRow 2.2s ease-out;
+        }
     </style>
 </head>
 <body class="bg-gray-50 font-sans">
@@ -48,7 +55,7 @@
                 <button onclick="bukaModalPassword()" class="text-xs text-blue-600 hover:text-blue-800 font-bold border-l pl-3 ml-1">Ubah Sandi</button>
                 <button onclick="prosesLogout()" class="text-xs text-red-500 hover:text-red-700 font-bold border-l pl-3 ml-1">Logout</button>
             </div>
-            <button onclick="memuatDataAwal()" class="bg-white text-gray-700 px-4 py-2.5 rounded-lg border hover:bg-gray-100 shadow-sm font-medium transition-colors" title="Muat ulang data terbaru">Segarkan Data</button>
+            <button onclick="refreshDataTanpaReset()" class="bg-white text-gray-700 px-4 py-2.5 rounded-lg border hover:bg-gray-100 shadow-sm font-medium transition-colors" title="Muat ulang data tanpa mengubah filter aktif">Segarkan Data</button>
             <button onclick="resetSemuaFilter()" class="bg-white text-gray-700 px-4 py-2.5 rounded-lg border hover:bg-gray-100 shadow-sm font-medium transition-colors">Reset Filter</button>
             
             <button id="btn-kelola-staf" onclick="bukaModalStaf()" class="bg-gray-800 text-white px-5 py-2.5 rounded-lg hover:bg-gray-900 shadow font-medium transition-colors hidden">👥 Kelola Staf</button>
@@ -77,7 +84,32 @@
             <div id="team-list" class="space-y-3"></div>
         </div>
         <div class="xl:col-span-3 bg-white p-0 rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div class="p-6 border-b border-gray-100 bg-white flex justify-between items-center"><h2 class="text-xl font-semibold text-gray-800" id="tabel-title">Daftar Pekerjaan Aktif</h2><span class="text-xs text-gray-500 italic">*Hanya admin & PIC yang dapat mengubah status & keterangan</span></div>
+            <div class="p-5 border-b border-gray-100 bg-white space-y-3">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                    <div>
+                        <h2 class="text-xl font-semibold text-gray-800" id="tabel-title">Daftar Pekerjaan Aktif</h2>
+                        <span class="text-xs text-gray-500 italic">*Hanya admin & PIC yang dapat mengubah status & keterangan</span>
+                    </div>
+                    <span id="badge-jumlah-tampil" class="text-xs font-semibold bg-gray-100 text-gray-600 px-3 py-1 rounded-full">0 pekerjaan ditampilkan</span>
+                </div>
+
+                <!-- BAR PENCARIAN NAMA / KATA KUNCI -->
+                <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <div class="relative flex-1">
+                        <input type="text" id="input-search-tugas" oninput="onSearchInput()" class="w-full border border-gray-300 rounded-lg pl-9 pr-8 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Cari nama pegawai, NIP, judul tugas, satker, atau keterangan...">
+                        <svg class="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        <button id="btn-clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 top-2 text-gray-400 hover:text-gray-700 font-bold text-sm" title="Hapus pencarian">&times;</button>
+                    </div>
+                    <select id="filter-kategori-tabel" onchange="renderTasks()" class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white outline-none">
+                        <option value="Semua">Semua Kategori</option>
+                        <option value="Mutasi">Mutasi</option>
+                        <option value="Nota Dinas">Nota Dinas</option>
+                        <option value="Penugasan ASN">Penugasan ASN</option>
+                        <option value="Undangan">Undangan</option>
+                    </select>
+                </div>
+            </div>
+
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
@@ -199,11 +231,14 @@
     </div>
 </div>
 
-<!-- ================= MODAL TAMBAH TUGAS (TERINTEGRASI MUTASI) ================= -->
+<!-- ================= MODAL TAMBAH / EDIT TUGAS (TERINTEGRASI MUTASI) ================= -->
 <div id="modal-tambah" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         <div class="flex justify-between items-center p-6 border-b">
-            <h3 class="text-2xl font-bold text-gray-800">Form Disposisi Baru</h3>
+            <div>
+                <h3 id="modal-tugas-title" class="text-2xl font-bold text-gray-800">Form Disposisi Baru</h3>
+                <p id="modal-tugas-subtitle" class="text-xs text-gray-500 mt-0.5">Isi detail pekerjaan atau usulan mutasi untuk ditugaskan ke PIC</p>
+            </div>
             <button onclick="tutupModalTugas()" class="text-gray-400 hover:text-red-500 text-2xl font-bold leading-none">&times;</button>
         </div>
 
@@ -325,6 +360,8 @@
     let filterPicId = null;
     let activeProgresTaskId = null;
     let activeHoldTaskId = null;
+    let editingTaskId = null;
+    let lastUpdatedTaskId = null;
 
     function formatWaktu(isoString) {
         if (!isoString) return '-';
@@ -334,7 +371,7 @@
 
     function escapeHTML(str) {
         if (!str) return '';
-        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     async function prosesLogin() {
@@ -376,6 +413,7 @@
     document.getElementById('input-username').addEventListener('keypress', function(e) { if(e.key === 'Enter') document.getElementById('input-password').focus(); });
     document.getElementById('input-password').addEventListener('keypress', function(e) { if(e.key === 'Enter') prosesLogin(); });
 
+    // Dipanggil saat login awal atau klik Reset Filter
     async function memuatDataAwal() {
         const { data: pData, error: pErr } = await db.rpc('get_daftar_pegawai');
         const { data: tData, error: tErr } = await db.from('tugas').select('*').order('created_at', { ascending: false });
@@ -385,6 +423,39 @@
         pegawaiList = pData;
         tugasList = tData;
         resetSemuaFilter(); 
+    }
+
+    // Dipanggil setelah edit/update status/progres agar filter & posisi scroll TIDAK RESET
+    async function refreshDataTanpaReset(highlightTaskId = null) {
+        const savedScrollY = window.scrollY;
+        const { data: pData, error: pErr } = await db.rpc('get_daftar_pegawai');
+        const { data: tData, error: tErr } = await db.from('tugas').select('*').order('created_at', { ascending: false });
+
+        if (pErr || tErr) return alert('Gagal menyegarkan data dari database!');
+
+        pegawaiList = pData;
+        tugasList = tData;
+        lastUpdatedTaskId = highlightTaskId;
+
+        updateJudulTabel();
+        renderDashboard();
+
+        requestAnimationFrame(() => {
+            window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+        });
+    }
+
+    // --- PENCARIAN NAMA & KATA KUNCI ---
+    function onSearchInput() {
+        const val = document.getElementById('input-search-tugas').value;
+        document.getElementById('btn-clear-search').classList.toggle('hidden', val.length === 0);
+        renderTasks();
+    }
+
+    function clearSearch() {
+        document.getElementById('input-search-tugas').value = '';
+        document.getElementById('btn-clear-search').classList.add('hidden');
+        renderTasks();
     }
 
     // --- MODAL UPDATE PROGRES (KHUSUS STATUS BERPROSES) ---
@@ -424,7 +495,8 @@
         const catatanBaru = document.getElementById('input-progres-baru').value.trim();
         if (!catatanBaru) return alert('Isi keterangan progres terlebih dahulu!');
 
-        const task = tugasList.find(t => t.id === activeProgresTaskId);
+        const targetId = activeProgresTaskId;
+        const task = tugasList.find(t => t.id === targetId);
         if (!task) return;
 
         const btn = document.getElementById('btn-simpan-progres');
@@ -439,14 +511,14 @@
         const { error } = await db
             .from('tugas')
             .update({ keterangan_proses: gabunganKeterangan })
-            .eq('id', activeProgresTaskId);
+            .eq('id', targetId);
 
         btn.innerText = 'Simpan Keterangan';
 
         if (error) return alert('Gagal menyimpan keterangan progres ke database!');
 
         tutupModalProgres();
-        await memuatDataAwal();
+        await refreshDataTanpaReset(targetId);
     }
 
     // --- MODAL ALASAN HOLD (KHUSUS STATUS HOLD) ---
@@ -474,7 +546,8 @@
         const alasanBaru = document.getElementById('input-alasan-hold').value.trim();
         if (!alasanBaru) return alert('Alasan Hold wajib diisi!');
 
-        const currentTask = tugasList.find(t => t.id === activeHoldTaskId);
+        const targetId = activeHoldTaskId;
+        const currentTask = tugasList.find(t => t.id === targetId);
         if (!currentTask) return;
 
         const btn = document.getElementById('btn-simpan-hold');
@@ -489,14 +562,14 @@
         if (!currentTask.started_at) updates.started_at = now;
         if (currentTask.status !== 'Hold' || !currentTask.hold_at) updates.hold_at = now;
 
-        const { error } = await db.from('tugas').update(updates).eq('id', activeHoldTaskId);
+        const { error } = await db.from('tugas').update(updates).eq('id', targetId);
         btn.innerText = 'Simpan Status Hold';
 
         if (error) return alert('Gagal menyimpan status Hold ke database!');
 
         activeHoldTaskId = null;
         document.getElementById('modal-hold').classList.add('hidden');
-        await memuatDataAwal();
+        await refreshDataTanpaReset(targetId);
     }
 
     // --- HAPUS TUGAS (KHUSUS ADMIN) ---
@@ -510,7 +583,7 @@
         const { error } = await db.from('tugas').delete().eq('id', taskId);
         if (error) return alert('Gagal menghapus disposisi dari database!');
 
-        await memuatDataAwal();
+        await refreshDataTanpaReset();
     }
 
     // --- MODAL KELOLA STAF (TAMBAH, RESET & HAPUS) ---
@@ -538,12 +611,12 @@
             listContainer.innerHTML += `
             <div class="flex justify-between items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
                 <div>
-                    <div class="font-bold text-gray-800 text-sm">${p.nama}</div>
-                    <div class="text-xs text-gray-500 font-medium mt-0.5">Username: <span class="text-gray-700">${p.username}</span></div>
+                    <div class="font-bold text-gray-800 text-sm">${escapeHTML(p.nama)}</div>
+                    <div class="text-xs text-gray-500 font-medium mt-0.5">Username: <span class="text-gray-700">${escapeHTML(p.username)}</span></div>
                 </div>
                 <div class="flex gap-2">
-                    <button onclick="resetSandiStaf(event, ${p.id}, '${p.nama}')" class="bg-yellow-100 text-yellow-700 hover:bg-yellow-500 hover:text-white px-3 py-1.5 rounded-md text-xs font-bold transition-colors shadow-sm" title="Reset password ke 123456">Reset Sandi</button>
-                    <button onclick="hapusStaf(event, ${p.id}, '${p.nama}')" class="bg-red-100 text-red-600 hover:bg-red-600 hover:text-white px-3 py-1.5 rounded-md text-xs font-bold transition-colors shadow-sm">Hapus</button>
+                    <button onclick="resetSandiStaf(event, ${p.id}, '${escapeHTML(p.nama)}')" class="bg-yellow-100 text-yellow-700 hover:bg-yellow-500 hover:text-white px-3 py-1.5 rounded-md text-xs font-bold transition-colors shadow-sm" title="Reset password ke 123456">Reset Sandi</button>
+                    <button onclick="hapusStaf(event, ${p.id}, '${escapeHTML(p.nama)}')" class="bg-red-100 text-red-600 hover:bg-red-600 hover:text-white px-3 py-1.5 rounded-md text-xs font-bold transition-colors shadow-sm">Hapus</button>
                 </div>
             </div>`;
         });
@@ -569,7 +642,7 @@
         if (error) return alert('Gagal menambahkan pegawai ke database!');
         if (statusRes === 'DUPLICATE') return alert('Gagal: Username tersebut sudah digunakan!');
 
-        await memuatDataAwal(); 
+        await refreshDataTanpaReset(); 
         document.getElementById('input-staf-nama').value = '';
         document.getElementById('input-staf-user').value = '';
         renderDaftarHapusStaf(); 
@@ -584,7 +657,7 @@
         if (error) return alert('Gagal mereset password ke database Supabase.');
 
         alert(`Sukses! Password akun ${namaPegawai} telah direset menjadi 123456.`);
-        await memuatDataAwal();
+        await refreshDataTanpaReset();
         renderDaftarHapusStaf(); 
     }
 
@@ -600,7 +673,7 @@
         if (errDelete) return alert('Gagal menghapus akun pegawai dari sistem.');
         
         if (filterPicId === idPegawai) filterPicId = null;
-        await memuatDataAwal();
+        await refreshDataTanpaReset();
         renderDaftarHapusStaf(); 
     }
 
@@ -628,12 +701,39 @@
         tutupModalPassword();
     }
 
-    function resetSemuaFilter() { filterStatus = 'Semua'; filterPicId = null; updateJudulTabel(); renderDashboard(); }
-    function setFilterStatus(status) { filterStatus = filterStatus === status ? 'Semua' : status; updateJudulTabel(); renderDashboard(); }
-    function toggleFilterPic(picId) { if (currentUser.role !== 'admin' && currentUser.id !== picId) return; filterPicId = filterPicId === picId ? null : picId; updateJudulTabel(); renderDashboard(); }
+    function resetSemuaFilter() { 
+        filterStatus = 'Semua'; 
+        filterPicId = null; 
+        document.getElementById('input-search-tugas').value = '';
+        document.getElementById('btn-clear-search').classList.add('hidden');
+        document.getElementById('filter-kategori-tabel').value = 'Semua';
+        updateJudulTabel(); 
+        renderDashboard(); 
+    }
+
+    function setFilterStatus(status) { 
+        filterStatus = filterStatus === status ? 'Semua' : status; 
+        updateJudulTabel(); 
+        renderDashboard(); 
+    }
+
+    function toggleFilterPic(picId) { 
+        if (currentUser.role !== 'admin' && currentUser.id !== picId) return; 
+        filterPicId = filterPicId === picId ? null : picId; 
+        updateJudulTabel(); 
+        renderDashboard(); 
+    }
+
     function updateJudulTabel() {
-        let textJudul = 'Daftar Pekerjaan'; let picName = ''; if (filterPicId !== null) { const pic = pegawaiList.find(p => p.id === filterPicId); if (pic) picName = ` milik ${pic.nama}`; }
-        textJudul = filterStatus === 'Semua' ? (filterPicId ? `Pekerjaan Aktif${picName}` : 'Daftar Pekerjaan Aktif Seluruh Tim') : (filterPicId ? `Pekerjaan ${filterStatus}${picName}` : `Daftar Pekerjaan Tim: ${filterStatus}`);
+        let textJudul = 'Daftar Pekerjaan'; 
+        let picName = ''; 
+        if (filterPicId !== null) { 
+            const pic = pegawaiList.find(p => p.id === filterPicId); 
+            if (pic) picName = ` milik ${pic.nama}`; 
+        }
+        textJudul = filterStatus === 'Semua' 
+            ? (filterPicId ? `Pekerjaan Aktif${picName}` : 'Daftar Pekerjaan Aktif Seluruh Tim') 
+            : (filterPicId ? `Pekerjaan ${filterStatus}${picName}` : `Daftar Pekerjaan Tim: ${filterStatus}`);
         document.getElementById('tabel-title').innerText = textJudul;
     }
 
@@ -666,7 +766,7 @@
             let overloadBadge = (tugasAktif > 10 && canInteract) ? `<span class="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full font-bold ml-2">OVERLOAD</span>` : '';
             
             teamList.innerHTML += `<div class="flex justify-between items-center p-4 border rounded-xl transition-all duration-300 ${cardStyle} ${cursorStyle}" onclick="toggleFilterPic(${p.id})">
-                <div><div class="font-bold text-gray-800 flex items-center">${p.nama} ${overloadBadge} ${meBadge}</div><div class="mt-1"><span class="text-xs px-2.5 py-1 rounded-md border font-medium ${statusColor}">${p.status_kehadiran}</span></div></div>
+                <div><div class="font-bold text-gray-800 flex items-center">${escapeHTML(p.nama)} ${overloadBadge} ${meBadge}</div><div class="mt-1"><span class="text-xs px-2.5 py-1 rounded-md border font-medium ${statusColor}">${escapeHTML(p.status_kehadiran)}</span></div></div>
                 <div class="text-right"><div class="text-3xl font-black ${tugasAktif > 3 && canInteract ? 'text-red-600' : 'text-blue-600'}">${tugasAktif}</div></div>
             </div>`;
         });
@@ -675,16 +775,58 @@
     function renderTasks() {
         const taskList = document.getElementById('task-list'); taskList.innerHTML = '';
         let filteredTugas = tugasList;
-        if (filterStatus !== 'Semua') filteredTugas = filteredTugas.filter(t => t.status === filterStatus); else filteredTugas = filteredTugas.filter(t => t.status !== 'Selesai');
-        if (filterPicId !== null) filteredTugas = filteredTugas.filter(t => t.pegawai_id === filterPicId);
+
+        if (filterStatus !== 'Semua') {
+            filteredTugas = filteredTugas.filter(t => t.status === filterStatus);
+        } else {
+            filteredTugas = filteredTugas.filter(t => t.status !== 'Selesai');
+        }
+
+        if (filterPicId !== null) {
+            filteredTugas = filteredTugas.filter(t => t.pegawai_id === filterPicId);
+        }
+
+        const katFilter = document.getElementById('filter-kategori-tabel').value;
+        if (katFilter !== 'Semua') {
+            filteredTugas = filteredTugas.filter(t => t.kategori === katFilter);
+        }
+
+        const searchKeyword = document.getElementById('input-search-tugas').value.toLowerCase().trim();
+        if (searchKeyword !== '') {
+            filteredTugas = filteredTugas.filter(t => {
+                const pic = pegawaiList.find(p => p.id === t.pegawai_id);
+                const searchableText = [
+                    t.judul_tugas,
+                    t.nama_asn,
+                    t.nip,
+                    t.satker_lama,
+                    t.satker_tujuan,
+                    t.jabatan_lama,
+                    t.jabatan_baru,
+                    t.keterangan_proses,
+                    t.alasan_hold,
+                    t.catatan_mutasi,
+                    pic ? pic.nama : ''
+                ].filter(Boolean).join(' ').toLowerCase();
+                return searchableText.includes(searchKeyword);
+            });
+        }
+
+        document.getElementById('badge-jumlah-tampil').innerText = `${filteredTugas.length} pekerjaan ditampilkan`;
         
-        if(filteredTugas.length === 0) { taskList.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-500">Tidak ada data pekerjaan.</td></tr>`; return; }
+        if(filteredTugas.length === 0) { 
+            taskList.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-500">Tidak ada data pekerjaan yang sesuai.</td></tr>`; 
+            return; 
+        }
 
         filteredTugas.forEach(t => {
-            const pic = pegawaiList.find(p => p.id === t.pegawai_id); const namaPic = pic ? pic.nama : '<span class="text-red-500 font-bold">Belum di-assign</span>';
+            const pic = pegawaiList.find(p => p.id === t.pegawai_id); 
+            const namaPic = pic ? escapeHTML(pic.nama) : '<span class="text-red-500 font-bold">Belum di-assign</span>';
             let bgStatus = '';
-            if(t.status === 'Belum Dimulai') bgStatus = 'bg-gray-100 text-gray-700 border-gray-300'; if(t.status === 'Berproses') bgStatus = 'bg-blue-100 text-blue-700 border-blue-300';
-            if(t.status === 'Hold') bgStatus = 'bg-orange-100 text-orange-700 border-orange-300'; if(t.status === 'Selesai') bgStatus = 'bg-green-100 text-green-700 border-green-300';
+            if(t.status === 'Belum Dimulai') bgStatus = 'bg-gray-100 text-gray-700 border-gray-300'; 
+            if(t.status === 'Berproses') bgStatus = 'bg-blue-100 text-blue-700 border-blue-300';
+            if(t.status === 'Hold') bgStatus = 'bg-orange-100 text-orange-700 border-orange-300'; 
+            if(t.status === 'Selesai') bgStatus = 'bg-green-100 text-green-700 border-green-300';
             
             const canEdit = currentUser.role === 'admin' || currentUser.id === t.pegawai_id;
             let statusHTML = canEdit ? `<select onchange="updateStatus(${t.id}, this.value)" class="text-xs px-3 py-1.5 rounded-md border font-bold outline-none cursor-pointer shadow-sm ${bgStatus}">
@@ -733,17 +875,22 @@
                 ? `<div class="space-y-2">${keteranganParts.join('')}</div>`
                 : `<span class="text-gray-400">-</span>`;
 
-            const tombolHapusHTML = currentUser.role === 'admin' 
+            const tombolAksiHTML = currentUser.role === 'admin' 
                 ? `<td class="p-4 align-top text-center">
-                       <button onclick="hapusTugas(${t.id})" class="text-xs bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 px-2.5 py-1.5 rounded-md font-bold transition-colors shadow-sm" title="Hapus disposisi ini">Hapus</button>
+                       <div class="flex flex-col gap-1.5 items-center">
+                           <button onclick="bukaModalEditTugas(${t.id})" class="w-full text-xs bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white border border-amber-200 px-2.5 py-1.5 rounded-md font-bold transition-colors shadow-sm" title="Edit / lengkapi detail disposisi">Edit</button>
+                           <button onclick="hapusTugas(${t.id})" class="w-full text-xs bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 px-2.5 py-1.5 rounded-md font-bold transition-colors shadow-sm" title="Hapus disposisi ini">Hapus</button>
+                       </div>
                    </td>` 
                 : '';
 
             const badgeNip = (t.kategori === 'Mutasi' && t.nip) 
                 ? `<span class="text-[11px] text-gray-500 font-normal ml-1.5">(NIP: ${escapeHTML(t.nip)})</span>` 
                 : '';
+
+            const highlightClass = (lastUpdatedTaskId === t.id) ? 'row-updated' : '';
             
-            taskList.innerHTML += `<tr class="border-b hover:bg-gray-50">
+            taskList.innerHTML += `<tr id="task-row-${t.id}" class="border-b hover:bg-gray-50 ${highlightClass}">
                 <td class="p-4 align-top">
                     <div class="font-semibold text-gray-800 leading-tight">${escapeHTML(t.judul_tugas)}</div>
                     <div class="text-xs text-blue-600 font-bold mt-1 uppercase">${escapeHTML(t.kategori)}${badgeNip}</div>
@@ -752,9 +899,11 @@
                 <td class="p-4 align-top">${statusHTML}</td>
                 <td class="p-4 align-top">${historyHTML}</td>
                 <td class="p-4 align-top text-sm">${keteranganHTML}</td>
-                ${tombolHapusHTML}
+                ${tombolAksiHTML}
             </tr>`;
         });
+
+        lastUpdatedTaskId = null;
     }
 
     async function updateStatus(taskId, newStatus) {
@@ -777,10 +926,10 @@
 
         const { error } = await db.from('tugas').update(updates).eq('id', taskId);
         if (error) return alert('Gagal memperbarui status ke database!');
-        await memuatDataAwal();
+        await refreshDataTanpaReset(taskId);
     }
 
-    // --- FORM TAMBAH TUGAS & TOGGLE MUTASI ---
+    // --- FORM TAMBAH & EDIT TUGAS (TERINTEGRASI MUTASI) ---
     function toggleFormMutasi() {
         const kat = document.getElementById('input-kategori').value;
         const isMutasi = kat === 'Mutasi';
@@ -788,15 +937,24 @@
         document.getElementById('label-judul-opsional').classList.toggle('hidden', !isMutasi);
     }
 
-    function bukaModalTugas() {
+    function isiDropdownPicModal(selectedPicId = '') {
         const picDropdown = document.getElementById('input-pic'); 
         picDropdown.innerHTML = '<option value="">-- Kosongkan (Belum assign) --</option>';
         pegawaiList.forEach(p => { 
             if (p.role === 'admin') return; 
             let note = p.status_kehadiran === 'Dinas Luar' ? ' (Dinas Luar)' : ''; 
-            picDropdown.innerHTML += `<option value="${p.id}">${p.nama}${note}</option>`; 
+            const sel = String(p.id) === String(selectedPicId) ? 'selected' : '';
+            picDropdown.innerHTML += `<option value="${p.id}" ${sel}>${escapeHTML(p.nama)}${note}</option>`; 
         });
+    }
 
+    function bukaModalTugas() {
+        editingTaskId = null;
+        document.getElementById('modal-tugas-title').innerText = 'Form Disposisi Baru';
+        document.getElementById('modal-tugas-subtitle').innerText = 'Isi detail pekerjaan atau usulan mutasi untuk ditugaskan ke PIC';
+        document.getElementById('btn-simpan-tugas').innerText = 'Simpan Disposisi';
+
+        isiDropdownPicModal('');
         document.getElementById('input-kategori').value = 'Mutasi';
         document.getElementById('input-judul').value = '';
         ['mut-nama', 'mut-nip', 'mut-wa', 'mut-jab-lama', 'mut-sat-lama', 'mut-jab-baru', 'mut-sat-tujuan', 'mut-alasan', 'mut-usulan-perubahan', 'mut-link', 'mut-catatan'].forEach(id => {
@@ -808,7 +966,41 @@
         document.getElementById('modal-tambah').classList.remove('hidden');
     }
 
-    function tutupModalTugas() { document.getElementById('modal-tambah').classList.add('hidden'); }
+    function bukaModalEditTugas(taskId) {
+        if (currentUser.role !== 'admin') return;
+        const task = tugasList.find(t => t.id === taskId);
+        if (!task) return;
+
+        editingTaskId = taskId;
+        document.getElementById('modal-tugas-title').innerText = 'Edit / Lengkapi Data Disposisi';
+        document.getElementById('modal-tugas-subtitle').innerText = 'Perbarui PIC, judul, atau lengkapi rincian data mutasi yang belum terisi';
+        document.getElementById('btn-simpan-tugas').innerText = 'Simpan Perubahan';
+
+        isiDropdownPicModal(task.pegawai_id || '');
+        document.getElementById('input-kategori').value = task.kategori || 'Mutasi';
+        document.getElementById('input-judul').value = task.judul_tugas || '';
+
+        document.getElementById('mut-nama').value = task.nama_asn || '';
+        document.getElementById('mut-status-pegawai').value = task.status_pegawai || 'PNS';
+        document.getElementById('mut-nip').value = task.nip || '';
+        document.getElementById('mut-wa').value = task.no_wa || '';
+        document.getElementById('mut-jab-lama').value = task.jabatan_lama || '';
+        document.getElementById('mut-sat-lama').value = task.satker_lama || '';
+        document.getElementById('mut-jab-baru').value = task.jabatan_baru || '';
+        document.getElementById('mut-sat-tujuan').value = task.satker_tujuan || '';
+        document.getElementById('mut-alasan').value = task.alasan_mutasi || '';
+        document.getElementById('mut-usulan-perubahan').value = task.usulan_perubahan_satker || '';
+        document.getElementById('mut-link').value = task.link_dokumen || '';
+        document.getElementById('mut-catatan').value = task.catatan_mutasi || '';
+
+        toggleFormMutasi();
+        document.getElementById('modal-tambah').classList.remove('hidden');
+    }
+
+    function tutupModalTugas() { 
+        editingTaskId = null;
+        document.getElementById('modal-tambah').classList.add('hidden'); 
+    }
 
     async function simpanTugasBaru() {
         const kategori = document.getElementById('input-kategori').value;
@@ -856,14 +1048,24 @@
         }
 
         const btn = document.getElementById('btn-simpan-tugas');
+        const targetEditId = editingTaskId;
         btn.innerText = 'Menyimpan...';
-        const { error } = await db.from('tugas').insert([payload]);
-        btn.innerText = 'Simpan Disposisi';
 
-        if (error) return alert('Gagal menambahkan tugas ke database!');
+        let errorRes = null;
+        if (targetEditId) {
+            const { error } = await db.from('tugas').update(payload).eq('id', targetEditId);
+            errorRes = error;
+        } else {
+            const { error } = await db.from('tugas').insert([payload]);
+            errorRes = error;
+        }
+
+        btn.innerText = targetEditId ? 'Simpan Perubahan' : 'Simpan Disposisi';
+
+        if (errorRes) return alert('Gagal menyimpan data disposisi ke database!');
 
         tutupModalTugas(); 
-        await memuatDataAwal();
+        await refreshDataTanpaReset(targetEditId);
     }
 </script>
 </body>
