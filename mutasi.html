@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Mutasi Internal ASN - Biro OSDM Kemensos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        select {
+            -webkit-appearance: none; -moz-appearance: none; appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 1em; padding-right: 1.75rem !important;
+        }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800">
+
+<!-- ================= LAYAR LOGIN ================= -->
+<div id="login-screen" class="min-h-screen flex items-center justify-center bg-slate-100 fixed inset-0 z-50 p-4">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border border-slate-200">
+        <div class="text-center mb-6">
+            <span class="inline-block bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-2">Pokja Mutasi • Biro OSDM</span>
+            <h2 class="text-2xl font-bold text-slate-800">Monitoring Mutasi Internal</h2>
+            <p class="text-slate-500 text-sm mt-1">Gunakan akun Sistem Disposisi OSDM untuk masuk</p>
+        </div>
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-1">Username</label>
+                <input type="text" id="input-username" class="w-full border border-slate-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Masukkan username">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
+                <input type="password" id="input-password" class="w-full border border-slate-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Masukkan password">
+            </div>
+            <button onclick="prosesLogin()" id="btn-login" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition shadow-md mt-2">Masuk ke Monitoring</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= HALAMAN UTAMA MONITORING ================= -->
+<div id="app-screen" class="container mx-auto p-4 md:p-6 max-w-screen-2xl hidden">
+    <!-- HEADER -->
+    <header class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="bg-blue-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wider">Terintegrasi To-Do List</span>
+                <span class="text-xs text-slate-400">• Biro Organisasi dan SDM</span>
+            </div>
+            <h1 class="text-2xl md:text-3xl font-bold text-slate-800 mt-1">Monitoring Usulan Mutasi Internal ASN</h1>
+            <p class="text-slate-500 text-sm mt-0.5">Rekapitulasi real-time usulan mutasi PNS & PPPK di lingkungan Kementerian Sosial</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <div class="bg-slate-50 px-3.5 py-2 rounded-lg border border-slate-200 flex items-center gap-2.5 text-sm">
+                <span>Halo, <strong id="display-nama-user">User</strong></span>
+                <span id="display-role-user" class="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full uppercase font-bold">Role</span>
+                <button onclick="prosesLogout()" class="text-xs text-red-600 hover:text-red-800 font-bold border-l border-slate-300 pl-2.5">Logout</button>
+            </div>
+            <a href="index.html" class="bg-slate-800 text-white px-4 py-2.5 rounded-lg hover:bg-slate-900 text-sm font-medium transition shadow-sm">← Ke To-Do List</a>
+            <button onclick="muatDataMutasi()" class="bg-white text-slate-700 border border-slate-300 px-4 py-2.5 rounded-lg hover:bg-slate-100 text-sm font-medium transition shadow-sm">↻ Segarkan</button>
+            <button onclick="exportKeExcel()" class="bg-emerald-600 text-white px-4 py-2.5 rounded-lg hover:bg-emerald-700 text-sm font-bold transition shadow-sm flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Export Excel (.xlsx)
+            </button>
+        </div>
+    </header>
+
+    <!-- KARTU RINGKASAN STATISTIK -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+        <div onclick="setFilterStatus('Semua')" id="stat-Semua" class="cursor-pointer bg-white p-4 rounded-xl shadow-sm border-l-4 border-l-slate-700 hover:shadow-md transition">
+            <div class="text-xs text-slate-500 font-bold uppercase">Total Usulan</div>
+            <div class="text-2xl font-black text-slate-800 mt-1" id="count-total">0</div>
+            <div class="text-[11px] text-slate-400 mt-0.5" id="count-jenis">0 PNS • 0 PPPK</div>
+        </div>
+        <div onclick="setFilterStatus('Belum Dimulai')" id="stat-Belum-Dimulai" class="cursor-pointer bg-white p-4 rounded-xl shadow-sm border-l-4 border-l-gray-400 hover:shadow-md transition">
+            <div class="text-xs text-gray-500 font-bold uppercase">Belum Dimulai</div>
+            <div class="text-2xl font-black text-gray-700 mt-1" id="count-belum">0</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">Menunggu diproses</div>
+        </div>
+        <div onclick="setFilterStatus('Berproses')" id="stat-Berproses" class="cursor-pointer bg-white p-4 rounded-xl shadow-sm border-l-4 border-l-blue-500 hover:shadow-md transition">
+            <div class="text-xs text-blue-600 font-bold uppercase">Berproses</div>
+            <div class="text-2xl font-black text-blue-700 mt-1" id="count-proses">0</div>
+            <div class="text-[11px] text-blue-400 mt-0.5">Telaahan / PPK / SK</div>
+        </div>
+        <div onclick="setFilterStatus('Hold')" id="stat-Hold" class="cursor-pointer bg-white p-4 rounded-xl shadow-sm border-l-4 border-l-orange-500 hover:shadow-md transition">
+            <div class="text-xs text-orange-600 font-bold uppercase">Di-Hold / Batal</div>
+            <div class="text-2xl font-black text-orange-700 mt-1" id="count-hold">0</div>
+            <div class="text-[11px] text-orange-400 mt-0.5">Tertunda / dibatalkan</div>
+        </div>
+        <div onclick="setFilterStatus('Selesai')" id="stat-Selesai" class="cursor-pointer bg-white p-4 rounded-xl shadow-sm border-l-4 border-l-emerald-500 hover:shadow-md transition">
+            <div class="text-xs text-emerald-600 font-bold uppercase">Selesai / Terbit</div>
+            <div class="text-2xl font-black text-emerald-700 mt-1" id="count-selesai">0</div>
+            <div class="text-[11px] text-emerald-500 mt-0.5">SK Mutasi terbit</div>
+        </div>
+        <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-4 rounded-xl shadow-sm flex flex-col justify-between">
+            <div class="text-xs font-bold uppercase opacity-85">Tingkat Penyelesaian</div>
+            <div class="text-2xl font-black mt-1" id="persen-selesai">0%</div>
+            <div class="w-full bg-blue-900/50 rounded-full h-1.5 mt-1.5">
+                <div id="bar-selesai" class="bg-white h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BAR PENCARIAN & FILTER -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <div class="flex-1 relative">
+            <input type="text" id="input-cari" oninput="renderTabelMutasi()" class="w-full border border-slate-300 rounded-lg pl-9 pr-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Cari Nama ASN, NIP / NI PPPK, Jabatan, atau Satker Asal / Tujuan...">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+            <select id="filter-status-peg" onchange="renderTabelMutasi()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white outline-none">
+                <option value="Semua">Semua Status Pegawai</option>
+                <option value="PNS">PNS</option>
+                <option value="PPPK">PPPK</option>
+            </select>
+            <select id="filter-petugas" onchange="renderTabelMutasi()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white outline-none">
+                <option value="Semua">Semua Petugas (PIC)</option>
+            </select>
+            <button onclick="resetFilter()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-lg text-sm font-medium transition">Reset Filter</button>
+        </div>
+    </div>
+
+    <!-- TABEL REKAPITULASI MUTASI -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 bg-slate-50/60">
+            <h2 class="font-bold text-slate-800 text-base" id="judul-tabel">Menampilkan Semua Usulan Mutasi</h2>
+            <span class="text-xs text-slate-500" id="info-jumlah-baris">0 data ditampilkan</span>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-100 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                        <th class="p-3.5 font-bold text-center w-12">No</th>
+                        <th class="p-3.5 font-bold min-w-[200px]">Nama & NIP / NI PPPK</th>
+                        <th class="p-3.5 font-bold min-w-[220px]">Jabatan & Satker Lama</th>
+                        <th class="p-3.5 font-bold min-w-[220px]">Jabatan & Satker Tujuan</th>
+                        <th class="p-3.5 font-bold min-w-[230px]">Proses Dokumen & Keterangan</th>
+                        <th class="p-3.5 font-bold w-32">Petugas (PIC)</th>
+                        <th class="p-3.5 font-bold w-32">Status</th>
+                        <th class="p-3.5 font-bold text-center w-24">Detail</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-mutasi" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ================= MODAL DETAIL & EDIT DATA MUTASI ================= -->
+<div id="modal-detail" class="fixed inset-0 bg-slate-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="flex justify-between items-center p-5 border-b bg-slate-50">
+            <div>
+                <span id="det-badge-status" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase">Status</span>
+                <h3 id="det-nama-header" class="text-xl font-bold text-slate-800 mt-1">Detail Usulan Mutasi</h3>
+            </div>
+            <button onclick="tutupModalDetail()" class="text-slate-400 hover:text-red-500 text-2xl font-bold leading-none">&times;</button>
+        </div>
+
+        <div class="p-6 overflow-y-auto custom-scroll flex-1 space-y-5 text-sm">
+            <!-- IDENTITAS & POSISI -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div>
+                    <div class="text-xs text-slate-500 font-semibold">Nama Lengkap</div>
+                    <input type="text" id="edit-nama" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm bg-white font-semibold">
+                </div>
+                <div>
+                    <div class="text-xs text-slate-500 font-semibold">NIP / NI PPPK</div>
+                    <input type="text" id="edit-nip" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <div class="text-xs text-slate-500 font-semibold">Jenis ASN</div>
+                        <select id="edit-status-peg" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                            <option value="PNS">PNS</option>
+                            <option value="PPPK">PPPK</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-500 font-semibold">No. WA</div>
+                        <input type="text" id="edit-wa" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ASAL VS TUJUAN -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider border-b pb-1.5">Unit Kerja Asal (Lama)</div>
+                    <div>
+                        <label class="text-xs text-slate-500">Jabatan Lama</label>
+                        <input type="text" id="edit-jab-lama" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-500">Satker Lama</label>
+                        <textarea id="edit-sat-lama" rows="2" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm"></textarea>
+                    </div>
+                </div>
+
+                <div class="border border-blue-200 bg-blue-50/40 rounded-xl p-4 space-y-3">
+                    <div class="text-xs font-bold text-blue-700 uppercase tracking-wider border-b border-blue-200 pb-1.5">Unit Kerja Tujuan (Baru)</div>
+                    <div>
+                        <label class="text-xs text-slate-600">Jabatan Baru</label>
+                        <input type="text" id="edit-jab-baru" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-600">Satker Tujuan</label>
+                        <textarea id="edit-sat-tujuan" rows="2" class="w-full mt-1 border border-slate-300 rounded-lg p-2 text-sm bg-white"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ALASAN MUTASI -->
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Alasan Mutasi</label>
+                <textarea id="edit-alasan" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></textarea>
+            </div>
+
+            <!-- USULAN PERUBAHAN & LINK DOKUMEN -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Usulan Perubahan Satker Tujuan</label>
+                    <textarea id="edit-usulan-perubahan" rows="2" class="w-full border border-slate-300 rounded-lg p-2 text-sm"></textarea>
+                </div>
+                <div class="space-y-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Link Dokumen (Drive / SIKD)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="edit-link" class="flex-1 border border-slate-300 rounded-lg p-2 text-sm" placeholder="https://...">
+                            <a id="btn-buka-link" href="#" target="_blank" class="hidden bg-blue-100 text-blue-700 hover:bg-blue-600 hover:text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center">Buka ↗</a>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Keterangan Tambahan</label>
+                        <input type="text" id="edit-catatan" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIWAYAT PROSES DOKUMEN (READ-ONLY DARI TO-DO LIST) -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div class="flex justify-between items-center mb-1.5">
+                    <span class="text-xs font-bold text-slate-700 uppercase">Riwayat Proses Dokumen (Sinkron dari To-Do List)</span>
+                    <span id="det-pic-label" class="text-xs font-semibold text-blue-700">PIC: -</span>
+                </div>
+                <div id="det-proses-dokumen" class="text-xs text-slate-700 whitespace-pre-line leading-relaxed bg-white p-3 rounded-lg border border-slate-200 min-h-[48px]"></div>
+                <div id="det-hold-box" class="hidden mt-2 text-xs text-orange-700 bg-orange-50 border border-orange-200 p-2.5 rounded-lg"></div>
+            </div>
+        </div>
+
+        <div class="p-4 border-t bg-slate-50 flex justify-between items-center">
+            <span class="text-xs text-slate-500">*Perubahan data identitas mutasi otomatis tersimpan ke database utama.</span>
+            <div class="flex gap-2.5">
+                <button onclick="tutupModalDetail()" class="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-100">Tutup</button>
+                <button onclick="simpanPerubahanDetail()" id="btn-simpan-detail" class="px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 shadow">Simpan Perubahan Data</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const supabaseUrl = 'https://ztgrfzegxeovbkupslvz.supabase.co';
+    const supabaseKey = 'sb_publishable_STQLp6ubM4SQ1gl3sYAyDA_4BnaZWLL';
+    const db = supabase.createClient(supabaseUrl, supabaseKey);
+
+    let currentUser = null;
+    let pegawaiList = [];
+    let mutasiList = [];
+    let filterStatus = 'Semua';
+    let activeDetailId = null;
+
+    function escapeHTML(str) {
+        if (!str) return '';
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // --- LOGIN ---
+    async function prosesLogin() {
+        const btn = document.getElementById('btn-login');
+        const userInp = document.getElementById('input-username').value.toLowerCase().trim();
+        const passInp = document.getElementById('input-password').value;
+        if (!userInp || !passInp) return alert('Isi username dan password!');
+
+        btn.innerText = 'Memeriksa...';
+        const { data, error } = await db.rpc('login_pegawai', { p_username: userInp, p_password: passInp });
+        btn.innerText = 'Masuk ke Monitoring';
+
+        if (error || !data || data.length === 0) {
+            return alert('Username tidak ditemukan atau password salah!');
+        }
+
+        currentUser = data[0];
+        document.getElementById('input-password').value = '';
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-screen').classList.remove('hidden');
+        document.getElementById('display-nama-user').innerText = currentUser.nama;
+        document.getElementById('display-role-user').innerText = currentUser.role;
+
+        await muatDataMutasi();
+    }
+
+    function prosesLogout() {
+        currentUser = null;
+        document.getElementById('app-screen').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    document.getElementById('input-username').addEventListener('keypress', e => { if (e.key === 'Enter') document.getElementById('input-password').focus(); });
+    document.getElementById('input-password').addEventListener('keypress', e => { if (e.key === 'Enter') prosesLogin(); });
+
+    // --- MUAT DATA DARI SUPABASE ---
+    async function muatDataMutasi() {
+        const { data: pData, error: pErr } = await db.rpc('get_daftar_pegawai');
+        const { data: tData, error: tErr } = await db
+            .from('tugas')
+            .select('*')
+            .eq('kategori', 'Mutasi')
+            .order('id', { ascending: true });
+
+        if (pErr || tErr) return alert('Gagal memuat data mutasi dari server!');
+
+        pegawaiList = pData || [];
+        mutasiList = tData || [];
+
+        isiDropdownPetugas();
+        updateKartuStatistik();
+        renderTabelMutasi();
+    }
+
+    function isiDropdownPetugas() {
+        const sel = document.getElementById('filter-petugas');
+        const currentVal = sel.value;
+        sel.innerHTML = '<option value="Semua">Semua Petugas (PIC)</option><option value="KOSONG">Belum Di-assign</option>';
+        pegawaiList.forEach(p => {
+            if (p.role === 'admin') return;
+            sel.innerHTML += `<option value="${p.id}">${escapeHTML(p.nama)}</option>`;
+        });
+        sel.value = currentVal || 'Semua';
+    }
+
+    // --- STATISTIK ---
+    function updateKartuStatistik() {
+        const total = mutasiList.length;
+        const pns = mutasiList.filter(m => (m.status_pegawai || '').toUpperCase() === 'PNS').length;
+        const pppk = mutasiList.filter(m => (m.status_pegawai || '').toUpperCase() === 'PPPK').length;
+
+        const belum = mutasiList.filter(m => m.status === 'Belum Dimulai').length;
+        const proses = mutasiList.filter(m => m.status === 'Berproses').length;
+        const hold = mutasiList.filter(m => m.status === 'Hold').length;
+        const selesai = mutasiList.filter(m => m.status === 'Selesai').length;
+
+        document.getElementById('count-total').innerText = total;
+        document.getElementById('count-jenis').innerText = `${pns} PNS • ${pppk} PPPK`;
+        document.getElementById('count-belum').innerText = belum;
+        document.getElementById('count-proses').innerText = proses;
+        document.getElementById('count-hold').innerText = hold;
+        document.getElementById('count-selesai').innerText = selesai;
+
+        const persen = total > 0 ? Math.round((selesai / total) * 100) : 0;
+        document.getElementById('persen-selesai').innerText = `${persen}%`;
+        document.getElementById('bar-selesai').style.width = `${persen}%`;
+
+        ['Semua', 'Belum-Dimulai', 'Berproses', 'Hold', 'Selesai'].forEach(key => {
+            const el = document.getElementById(`stat-${key}`);
+            const statusAsli = key.replace('-', ' ');
+            if (filterStatus === statusAsli) {
+                el.classList.add('ring-2', 'ring-blue-500', 'ring-offset-1', 'bg-blue-50/50');
+            } else {
+                el.classList.remove('ring-2', 'ring-blue-500', 'ring-offset-1', 'bg-blue-50/50');
+            }
+        });
+    }
+
+    function setFilterStatus(status) {
+        filterStatus = (filterStatus === status && status !== 'Semua') ? 'Semua' : status;
+        updateKartuStatistik();
+        renderTabelMutasi();
+    }
+
+    function resetFilter() {
+        filterStatus = 'Semua';
+        document.getElementById('input-cari').value = '';
+        document.getElementById('filter-status-peg').value = 'Semua';
+        document.getElementById('filter-petugas').value = 'Semua';
+        updateKartuStatistik();
+        renderTabelMutasi();
+    }
+
+    function getFilteredData() {
+        const keyword = document.getElementById('input-cari').value.toLowerCase().trim();
+        const statusPegFilter = document.getElementById('filter-status-peg').value;
+        const petugasFilter = document.getElementById('filter-petugas').value;
+
+        return mutasiList.filter(m => {
+            if (filterStatus !== 'Semua' && m.status !== filterStatus) return false;
+            if (statusPegFilter !== 'Semua' && (m.status_pegawai || '').toUpperCase() !== statusPegFilter) return false;
+            if (petugasFilter === 'KOSONG' && m.pegawai_id !== null) return false;
+            if (petugasFilter !== 'Semua' && petugasFilter !== 'KOSONG' && String(m.pegawai_id) !== petugasFilter) return false;
+
+            if (keyword) {
+                const gabungan = [
+                    m.nama_asn, m.judul_tugas, m.nip,
+                    m.jabatan_lama, m.satker_lama,
+                    m.jabatan_baru, m.satker_tujuan,
+                    m.keterangan_proses, m.catatan_mutasi
+                ].filter(Boolean).join(' ').toLowerCase();
+                if (!gabungan.includes(keyword)) return false;
+            }
+            return true;
+        });
+    }
+
+    // --- RENDER TABEL ---
+    function renderTabelMutasi() {
+        const tbody = document.getElementById('tbody-mutasi');
+        tbody.innerHTML = '';
+
+        const dataTampil = getFilteredData();
+        document.getElementById('judul-tabel').innerText = filterStatus === 'Semua'
+            ? 'Daftar Seluruh Usulan Mutasi Internal'
+            : `Daftar Usulan Mutasi — Status: ${filterStatus}`;
+        document.getElementById('info-jumlah-baris').innerText = `Menampilkan ${dataTampil.length} dari ${mutasiList.length} usulan`;
+
+        if (dataTampil.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-500">Tidak ada data usulan mutasi yang sesuai dengan filter.</td></tr>`;
+            return;
+        }
+
+        dataTampil.forEach((m, index) => {
+            const namaTampil = m.nama_asn || m.judul_tugas;
+            const nipTampil = m.nip ? `NIP/NI: ${escapeHTML(m.nip)}` : '<span class="italic text-slate-400">NIP belum diisi</span>';
+            const jenisBadge = m.status_pegawai
+                ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded ${m.status_pegawai === 'PPPK' ? 'bg-purple-100 text-purple-700' : 'bg-slate-200 text-slate-700'}">${escapeHTML(m.status_pegawai)}</span>`
+                : '';
+
+            const pic = pegawaiList.find(p => p.id === m.pegawai_id);
+            const namaPic = pic
+                ? `<span class="font-semibold text-slate-800">${escapeHTML(pic.nama)}</span>`
+                : `<span class="text-xs text-red-500 font-semibold">Belum di-assign</span>`;
+
+            let badgeStatus = '';
+            if (m.status === 'Belum Dimulai') badgeStatus = 'bg-gray-100 text-gray-700 border-gray-300';
+            else if (m.status === 'Berproses') badgeStatus = 'bg-blue-100 text-blue-700 border-blue-300';
+            else if (m.status === 'Hold') badgeStatus = 'bg-orange-100 text-orange-700 border-orange-300';
+            else if (m.status === 'Selesai') badgeStatus = 'bg-emerald-100 text-emerald-700 border-emerald-300';
+
+            let prosesParts = [];
+            if (m.status === 'Hold' && m.alasan_hold) {
+                prosesParts.push(`<div class="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded p-1.5 mb-1"><strong>Hold:</strong> ${escapeHTML(m.alasan_hold)}</div>`);
+            }
+            if (m.keterangan_proses) {
+                prosesParts.push(`<div class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">${escapeHTML(m.keterangan_proses)}</div>`);
+            }
+            if (m.catatan_mutasi) {
+                prosesParts.push(`<div class="text-[11px] text-slate-500 italic mt-1">Ket: ${escapeHTML(m.catatan_mutasi)}</div>`);
+            }
+            const prosesHTML = prosesParts.length > 0 ? prosesParts.join('') : '<span class="text-slate-400 text-xs">-</span>';
+
+            const linkBadge = m.link_dokumen
+                ? `<a href="${escapeHTML(m.link_dokumen)}" target="_blank" class="inline-block mt-1 text-[11px] text-blue-600 hover:underline font-semibold">🔗 Dokumen</a>`
+                : '';
+
+            tbody.innerHTML += `
+            <tr class="hover:bg-blue-50/30 transition-colors">
+                <td class="p-3.5 align-top text-center font-semibold text-slate-500">${index + 1}</td>
+                <td class="p-3.5 align-top">
+                    <div class="font-bold text-slate-800 leading-snug">${escapeHTML(namaTampil)}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">${nipTampil}</div>
+                    <div class="mt-1 flex items-center gap-2">${jenisBadge} ${linkBadge}</div>
+                </td>
+                <td class="p-3.5 align-top">
+                    <div class="text-xs font-semibold text-slate-700">${escapeHTML(m.jabatan_lama || '-')}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">${escapeHTML(m.satker_lama || '-')}</div>
+                </td>
+                <td class="p-3.5 align-top">
+                    <div class="text-xs font-semibold text-blue-800">${escapeHTML(m.jabatan_baru || '-')}</div>
+                    <div class="text-xs text-slate-600 mt-0.5">${escapeHTML(m.satker_tujuan || '-')}</div>
+                    ${m.usulan_perubahan_satker ? `<div class="mt-1 text-[11px] bg-amber-50 text-amber-800 border border-amber-200 rounded px-1.5 py-0.5"><strong>Pengalihan:</strong> ${escapeHTML(m.usulan_perubahan_satker)}</div>` : ''}
+                </td>
+                <td class="p-3.5 align-top">${prosesHTML}</td>
+                <td class="p-3.5 align-top">${namaPic}</td>
+                <td class="p-3.5 align-top">
+                    <span class="inline-block text-xs px-2.5 py-1 rounded-md border font-bold ${badgeStatus}">${escapeHTML(m.status)}</span>
+                </td>
+                <td class="p-3.5 align-top text-center">
+                    <button onclick="bukaModalDetail(${m.id})" class="bg-slate-100 hover:bg-blue-600 text-slate-700 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm">Detail</button>
+                </td>
+            </tr>`;
+        });
+    }
+
+    // --- MODAL DETAIL & UPDATE IDENTITAS MUTASI ---
+    function bukaModalDetail(id) {
+        const m = mutasiList.find(item => item.id === id);
+        if (!m) return;
+
+        activeDetailId = id;
+        document.getElementById('det-nama-header').innerText = m.nama_asn || m.judul_tugas;
+        document.getElementById('det-badge-status').innerText = m.status;
+
+        document.getElementById('edit-nama').value = m.nama_asn || '';
+        document.getElementById('edit-nip').value = m.nip || '';
+        document.getElementById('edit-status-peg').value = m.status_pegawai || 'PNS';
+        document.getElementById('edit-wa').value = m.no_wa || '';
+        document.getElementById('edit-jab-lama').value = m.jabatan_lama || '';
+        document.getElementById('edit-sat-lama').value = m.satker_lama || '';
+        document.getElementById('edit-jab-baru').value = m.jabatan_baru || '';
+        document.getElementById('edit-sat-tujuan').value = m.satker_tujuan || '';
+        document.getElementById('edit-alasan').value = m.alasan_mutasi || '';
+        document.getElementById('edit-usulan-perubahan').value = m.usulan_perubahan_satker || '';
+        document.getElementById('edit-link').value = m.link_dokumen || '';
+        document.getElementById('edit-catatan').value = m.catatan_mutasi || '';
+
+        const btnLink = document.getElementById('btn-buka-link');
+        if (m.link_dokumen && m.link_dokumen.startsWith('http')) {
+            btnLink.href = m.link_dokumen;
+            btnLink.classList.remove('hidden');
+        } else {
+            btnLink.classList.add('hidden');
+        }
+
+        const pic = pegawaiList.find(p => p.id === m.pegawai_id);
+        document.getElementById('det-pic-label').innerText = `PIC: ${pic ? pic.nama : 'Belum di-assign'}`;
+        document.getElementById('det-proses-dokumen').innerText = m.keterangan_proses || 'Belum ada catatan proses dokumen.';
+
+        const holdBox = document.getElementById('det-hold-box');
+        if (m.status === 'Hold' && m.alasan_hold) {
+            holdBox.innerHTML = `<strong>Alasan Hold:</strong> ${escapeHTML(m.alasan_hold)}`;
+            holdBox.classList.remove('hidden');
+        } else {
+            holdBox.classList.add('hidden');
+        }
+
+        document.getElementById('modal-detail').classList.remove('hidden');
+    }
+
+    function tutupModalDetail() {
+        activeDetailId = null;
+        document.getElementById('modal-detail').classList.add('hidden');
+    }
+
+    async function simpanPerubahanDetail() {
+        if (!activeDetailId) return;
+        const namaAsn = document.getElementById('edit-nama').value.trim();
+        if (!namaAsn) return alert('Nama Lengkap ASN tidak boleh kosong!');
+
+        const satLama = document.getElementById('edit-sat-lama').value.trim();
+        const satTujuan = document.getElementById('edit-sat-tujuan').value.trim();
+
+        let judulBaru = `Permohonan Mutasi Internal an. ${namaAsn}`;
+        if (satLama && satTujuan) judulBaru = `Permohonan Mutasi Internal an. ${namaAsn} dari ${satLama} ke ${satTujuan}`;
+        else if (satTujuan) judulBaru = `Permohonan Mutasi Internal an. ${namaAsn} ke ${satTujuan}`;
+
+        const btn = document.getElementById('btn-simpan-detail');
+        btn.innerText = 'Menyimpan...';
+
+        const updates = {
+            judul_tugas: judulBaru,
+            nama_asn: namaAsn,
+            nip: document.getElementById('edit-nip').value.trim() || null,
+            status_pegawai: document.getElementById('edit-status-peg').value,
+            no_wa: document.getElementById('edit-wa').value.trim() || null,
+            jabatan_lama: document.getElementById('edit-jab-lama').value.trim() || null,
+            satker_lama: satLama || null,
+            jabatan_baru: document.getElementById('edit-jab-baru').value.trim() || null,
+            satker_tujuan: satTujuan || null,
+            alasan_mutasi: document.getElementById('edit-alasan').value.trim() || null,
+            usulan_perubahan_satker: document.getElementById('edit-usulan-perubahan').value.trim() || null,
+            link_dokumen: document.getElementById('edit-link').value.trim() || null,
+            catatan_mutasi: document.getElementById('edit-catatan').value.trim() || null
+        };
+
+        const { error } = await db.from('tugas').update(updates).eq('id', activeDetailId);
+        btn.innerText = 'Simpan Perubahan Data';
+
+        if (error) return alert('Gagal menyimpan perubahan data ke database!');
+
+        tutupModalDetail();
+        await muatDataMutasi();
+    }
+
+    // --- EXPORT KE EXCEL (.XLSX) SESUAI FORMAT ASLI ---
+    function exportKeExcel() {
+        const dataExport = getFilteredData();
+        if (dataExport.length === 0) return alert('Tidak ada data untuk di-export!');
+
+        const rows = dataExport.map((m, idx) => {
+            const pic = pegawaiList.find(p => p.id === m.pegawai_id);
+            let prosesGabung = m.keterangan_proses || '';
+            if (m.status === 'Hold' && m.alasan_hold) {
+                prosesGabung = prosesGabung ? `[HOLD: ${m.alasan_hold}]\n${prosesGabung}` : `[HOLD: ${m.alasan_hold}]`;
+            }
+
+            return {
+                'No': idx + 1,
+                'NIP / NI PPPK': m.nip || '',
+                'Nama Lengkap': m.nama_asn || m.judul_tugas,
+                'Jabatan Lama': m.jabatan_lama || '',
+                'Satker Lama': m.satker_lama || '',
+                'Jabatan Baru': m.jabatan_baru || '',
+                'Satker Baru / Satker Tujuan': m.satker_tujuan || '',
+                'Status Pegawai': m.status_pegawai || '',
+                'Alasan Mutasi': m.alasan_mutasi || '',
+                'No WA': m.no_wa || '',
+                'Proses Dokumen': prosesGabung,
+                'Usulan Perubahan Satker Tujuan': m.usulan_perubahan_satker || '',
+                'Link Dokumen': m.link_dokumen || '',
+                'Keterangan': m.catatan_mutasi || '',
+                'Petugas': pic ? pic.nama : '',
+                'Status': m.status || ''
+            };
+        });
+
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws['!cols'] = [
+            { wch: 5 },  // No
+            { wch: 22 }, // NIP
+            { wch: 28 }, // Nama
+            { wch: 32 }, // Jabatan Lama
+            { wch: 35 }, // Satker Lama
+            { wch: 32 }, // Jabatan Baru
+            { wch: 35 }, // Satker Tujuan
+            { wch: 14 }, // Status Pegawai
+            { wch: 45 }, // Alasan Mutasi
+            { wch: 18 }, // No WA
+            { wch: 45 }, // Proses Dokumen
+            { wch: 35 }, // Usulan Perubahan
+            { wch: 25 }, // Link
+            { wch: 30 }, // Keterangan
+            { wch: 16 }, // Petugas
+            { wch: 15 }  // Status
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Usulan Mutasi Internal');
+
+        const tgl = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Rekap_Usulan_Mutasi_Internal_${tgl}.xlsx`);
+    }
+</script>
+</body>
+</html>
