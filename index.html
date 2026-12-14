@@ -12,7 +12,6 @@
             background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
             background-repeat: no-repeat; background-position: right 0.5rem center; background-size: 1em; padding-right: 1.5rem !important;
         }
-        /* Custom scrollbar untuk modal */
         .custom-scroll::-webkit-scrollbar { width: 6px; }
         .custom-scroll::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
         .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
@@ -43,7 +42,7 @@
             <h1 class="text-3xl font-bold text-gray-800">Dashboard Distribusi Tugas</h1>
             <p class="text-gray-600 mt-1">Pemantauan beban kerja, status disposisi, dan SLA tim</p>
         </div>
-        <div class="flex gap-3 items-center">
+        <div class="flex flex-wrap gap-3 items-center">
             <div class="bg-white px-4 py-2 rounded-lg border border-gray-200 shadow-sm flex items-center gap-3">
                 <div class="text-sm"><span class="text-gray-500">Halo,</span> <span id="display-nama-user" class="font-bold text-gray-800">User</span> <span id="display-role-user" class="text-[10px] bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full ml-1 uppercase font-bold">Role</span></div>
                 <button onclick="bukaModalPassword()" class="text-xs text-blue-600 hover:text-blue-800 font-bold border-l pl-3 ml-1">Ubah Sandi</button>
@@ -78,12 +77,16 @@
             <div id="team-list" class="space-y-3"></div>
         </div>
         <div class="xl:col-span-3 bg-white p-0 rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div class="p-6 border-b border-gray-100 bg-white flex justify-between items-center"><h2 class="text-xl font-semibold text-gray-800" id="tabel-title">Daftar Pekerjaan Aktif</h2><span class="text-xs text-gray-500 italic">*Hanya admin & PIC yang dapat mengubah status</span></div>
+            <div class="p-6 border-b border-gray-100 bg-white flex justify-between items-center"><h2 class="text-xl font-semibold text-gray-800" id="tabel-title">Daftar Pekerjaan Aktif</h2><span class="text-xs text-gray-500 italic">*Hanya admin & PIC yang dapat mengubah status & keterangan</span></div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider">
-                            <th class="p-4 font-bold border-b w-1/4">Tugas / Disposisi</th><th class="p-4 font-bold border-b w-1/6">PIC</th><th class="p-4 font-bold border-b w-1/6">Status</th><th class="p-4 font-bold border-b w-1/4">Riwayat Waktu</th><th class="p-4 font-bold border-b w-1/6">Keterangan</th>
+                            <th class="p-4 font-bold border-b w-1/4">Tugas / Disposisi</th>
+                            <th class="p-4 font-bold border-b w-1/6">PIC</th>
+                            <th class="p-4 font-bold border-b w-1/6">Status</th>
+                            <th class="p-4 font-bold border-b w-1/5">Riwayat Waktu</th>
+                            <th class="p-4 font-bold border-b w-1/4">Keterangan / Progres</th>
                         </tr>
                     </thead>
                     <tbody id="task-list" class="text-sm"></tbody>
@@ -93,20 +96,71 @@
     </div>
 </div>
 
+<!-- ================= MODAL UPDATE PROGRES (KHUSUS STATUS BERPROSES) ================= -->
+<div id="modal-progres" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6">
+        <div class="flex justify-between items-center mb-4 border-b pb-3">
+            <h3 class="text-lg font-bold text-gray-800">Update Tahapan / Progres Pekerjaan</h3>
+            <button onclick="tutupModalProgres()" class="text-gray-400 hover:text-red-500 text-2xl font-bold leading-none">&times;</button>
+        </div>
+        <div class="space-y-4">
+            <div class="bg-blue-50 border border-blue-100 p-3 rounded-lg">
+                <div class="text-[11px] font-bold text-blue-600 uppercase">Judul Tugas</div>
+                <div id="progres-judul-tugas" class="text-sm font-semibold text-gray-800 mt-0.5"></div>
+            </div>
+
+            <div id="box-riwayat-progres" class="hidden">
+                <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Catatan Progres Sebelumnya:</label>
+                <div id="progres-riwayat-lama" class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs text-gray-700 max-h-36 overflow-y-auto custom-scroll whitespace-pre-line leading-relaxed"></div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Tambah Keterangan Progres Baru</label>
+                <textarea id="input-progres-baru" rows="3" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Contoh: Konsep SK sudah naik ke Kepala Biro untuk paraf..."></textarea>
+                <p class="text-[11px] text-gray-500 mt-1">*Catatan baru akan otomatis ditambahkan beserta tanggal & jam sekarang tanpa menghapus catatan sebelumnya.</p>
+            </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-3 border-t pt-4">
+            <button onclick="tutupModalProgres()" class="px-4 py-2 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 text-sm">Batal</button>
+            <button onclick="simpanProgresBaru()" id="btn-simpan-progres" class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 text-sm shadow">Simpan Keterangan</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= MODAL ALASAN HOLD (KHUSUS STATUS HOLD) ================= -->
+<div id="modal-hold" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6">
+        <div class="flex justify-between items-center mb-4 border-b pb-3">
+            <h3 class="text-lg font-bold text-orange-700">Keterangan / Alasan Hold</h3>
+            <button onclick="batalModalHold()" class="text-gray-400 hover:text-red-500 text-2xl font-bold leading-none">&times;</button>
+        </div>
+        <div class="space-y-4">
+            <div class="bg-orange-50 border border-orange-200 p-3 rounded-lg">
+                <div class="text-[11px] font-bold text-orange-600 uppercase">Judul Tugas</div>
+                <div id="hold-judul-tugas" class="text-sm font-semibold text-gray-800 mt-0.5"></div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Alasan Pekerjaan Di-Hold <span class="text-red-500">*</span></label>
+                <textarea id="input-alasan-hold" rows="3" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-orange-500 outline-none" placeholder="Contoh: Masih menunggu surat persetujuan dari satker asal..."></textarea>
+                <p class="text-[11px] text-gray-500 mt-1">*Wajib diisi agar tim mengetahui kendala penundaan pekerjaan ini.</p>
+            </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-3 border-t pt-4">
+            <button onclick="batalModalHold()" class="px-4 py-2 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 text-sm">Batal</button>
+            <button onclick="simpanAlasanHold()" id="btn-simpan-hold" class="px-5 py-2 bg-orange-600 text-white font-medium rounded-lg hover:bg-orange-700 text-sm shadow">Simpan Status Hold</button>
+        </div>
+    </div>
+</div>
+
 <!-- ================= MODAL KELOLA STAF (TAMBAH, RESET, HAPUS) ================= -->
 <div id="modal-staf" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
-        
-        <!-- Header Modal -->
         <div class="flex justify-between items-center p-6 border-b">
             <h3 class="text-xl font-bold text-gray-800">Manajemen Pegawai</h3>
             <button onclick="tutupModalStaf()" class="text-gray-400 hover:text-red-500 text-2xl font-bold leading-none">&times;</button>
         </div>
-        
-        <!-- Body Modal -->
         <div class="p-6 overflow-y-auto custom-scroll flex-1 space-y-8">
-            
-            <!-- BAGIAN 1: TAMBAH STAF -->
             <div class="bg-blue-50 border border-blue-100 p-5 rounded-xl">
                 <h4 class="font-bold text-blue-800 mb-4 flex items-center gap-2">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
@@ -119,19 +173,14 @@
                     <button onclick="simpanStafBaru()" id="btn-simpan-staf" class="w-full bg-blue-600 text-white font-medium py-2.5 rounded-lg hover:bg-blue-700 transition">Simpan Akun Baru</button>
                 </div>
             </div>
-
-            <!-- BAGIAN 2: DAFTAR STAF (RESET & HAPUS) -->
             <div>
                 <h4 class="font-bold text-gray-700 mb-4 pb-2 border-b border-gray-200 flex items-center gap-2">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                     Daftar Staf Aktif (Kelola)
                 </h4>
-                <div id="list-kelola-staf" class="space-y-2">
-                    <!-- Daftar staf akan di-render di sini oleh JavaScript -->
-                </div>
+                <div id="list-kelola-staf" class="space-y-2"></div>
                 <p class="text-[10px] text-gray-500 italic mt-3 leading-tight">*Peringatan: Menghapus staf akan mengubah tugas yang dimilikinya menjadi status "Belum di-assign".</p>
             </div>
-            
         </div>
     </div>
 </div>
@@ -174,11 +223,18 @@
     let tugasList = [];
     let filterStatus = 'Semua'; 
     let filterPicId = null;
+    let activeProgresTaskId = null;
+    let activeHoldTaskId = null;
 
     function formatWaktu(isoString) {
         if (!isoString) return '-';
         const date = new Date(isoString);
         return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHTML(str) {
+        if (!str) return '';
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     async function prosesLogin() {
@@ -228,6 +284,118 @@
         pegawaiList = pData;
         tugasList = tData;
         resetSemuaFilter(); 
+    }
+
+    // --- MODAL UPDATE PROGRES (KHUSUS STATUS BERPROSES) ---
+    function bukaModalProgres(taskId) {
+        const task = tugasList.find(t => t.id === taskId);
+        if (!task) return;
+
+        const canEdit = currentUser.role === 'admin' || currentUser.id === task.pegawai_id;
+        if (!canEdit || task.status !== 'Berproses') {
+            return alert('Keterangan progres hanya dapat ditambahkan oleh PIC terkait saat status Berproses.');
+        }
+
+        activeProgresTaskId = taskId;
+        document.getElementById('progres-judul-tugas').innerText = task.judul_tugas;
+        document.getElementById('input-progres-baru').value = '';
+
+        const boxRiwayat = document.getElementById('box-riwayat-progres');
+        const textRiwayat = document.getElementById('progres-riwayat-lama');
+        if (task.keterangan_proses && task.keterangan_proses.trim() !== '') {
+            textRiwayat.innerText = task.keterangan_proses;
+            boxRiwayat.classList.remove('hidden');
+        } else {
+            textRiwayat.innerText = '';
+            boxRiwayat.classList.add('hidden');
+        }
+
+        document.getElementById('modal-progres').classList.remove('hidden');
+        document.getElementById('input-progres-baru').focus();
+    }
+
+    function tutupModalProgres() {
+        activeProgresTaskId = null;
+        document.getElementById('modal-progres').classList.add('hidden');
+    }
+
+    async function simpanProgresBaru() {
+        const catatanBaru = document.getElementById('input-progres-baru').value.trim();
+        if (!catatanBaru) return alert('Isi keterangan progres terlebih dahulu!');
+
+        const task = tugasList.find(t => t.id === activeProgresTaskId);
+        if (!task) return;
+
+        const btn = document.getElementById('btn-simpan-progres');
+        btn.innerText = 'Menyimpan...';
+
+        const waktuSekarang = formatWaktu(new Date().toISOString());
+        const barisBaru = `• [${waktuSekarang}] ${catatanBaru}`;
+        const gabunganKeterangan = task.keterangan_proses && task.keterangan_proses.trim() !== ''
+            ? `${task.keterangan_proses}\n${barisBaru}`
+            : barisBaru;
+
+        const { error } = await db
+            .from('tugas')
+            .update({ keterangan_proses: gabunganKeterangan })
+            .eq('id', activeProgresTaskId);
+
+        btn.innerText = 'Simpan Keterangan';
+
+        if (error) return alert('Gagal menyimpan keterangan progres ke database!');
+
+        tutupModalProgres();
+        await memuatDataAwal();
+    }
+
+    // --- MODAL ALASAN HOLD (KHUSUS STATUS HOLD) ---
+    function bukaModalHold(taskId) {
+        const task = tugasList.find(t => t.id === taskId);
+        if (!task) return;
+
+        const canEdit = currentUser.role === 'admin' || currentUser.id === task.pegawai_id;
+        if (!canEdit) return;
+
+        activeHoldTaskId = taskId;
+        document.getElementById('hold-judul-tugas').innerText = task.judul_tugas;
+        document.getElementById('input-alasan-hold').value = task.alasan_hold || '';
+        document.getElementById('modal-hold').classList.remove('hidden');
+        document.getElementById('input-alasan-hold').focus();
+    }
+
+    function batalModalHold() {
+        activeHoldTaskId = null;
+        document.getElementById('modal-hold').classList.add('hidden');
+        renderDashboard(); // Kembalikan dropdown ke status sebelumnya jika batal
+    }
+
+    async function simpanAlasanHold() {
+        const alasanBaru = document.getElementById('input-alasan-hold').value.trim();
+        if (!alasanBaru) return alert('Alasan Hold wajib diisi!');
+
+        const currentTask = tugasList.find(t => t.id === activeHoldTaskId);
+        if (!currentTask) return;
+
+        const btn = document.getElementById('btn-simpan-hold');
+        btn.innerText = 'Menyimpan...';
+
+        const now = new Date().toISOString();
+        let updates = {
+            status: 'Hold',
+            alasan_hold: alasanBaru,
+            completed_at: null
+        };
+        if (!currentTask.started_at) updates.started_at = now;
+        if (currentTask.status !== 'Hold' || !currentTask.hold_at) updates.hold_at = now;
+
+        const { error } = await db.from('tugas').update(updates).eq('id', activeHoldTaskId);
+        btn.innerText = 'Simpan Status Hold';
+
+        if (error) return alert('Gagal menyimpan status Hold ke database!');
+
+        activeHoldTaskId = null;
+        document.getElementById('modal-hold').classList.add('hidden');
+        await memuatDataAwal();
     }
 
     // --- MODAL KELOLA STAF (TAMBAH, RESET & HAPUS) ---
@@ -294,25 +462,19 @@
 
     async function resetSandiStaf(event, idPegawai, namaPegawai) {
         event.preventDefault(); 
-        
         const konfirmasi = confirm(`Apakah Anda yakin ingin mereset password milik "${namaPegawai.toUpperCase()}" kembali ke "123456"?`);
         if (!konfirmasi) return;
 
         const { error } = await db.rpc('admin_reset_sandi', { p_id: idPegawai });
-        
-        if (error) {
-            return alert('Gagal mereset password ke database Supabase.');
-        }
+        if (error) return alert('Gagal mereset password ke database Supabase.');
 
         alert(`Sukses! Password akun ${namaPegawai} telah direset menjadi 123456.`);
-        
         await memuatDataAwal();
         renderDaftarHapusStaf(); 
     }
 
     async function hapusStaf(event, idPegawai, namaPegawai) {
         event.preventDefault(); 
-        
         const konfirmasi = confirm(`YAKIN HAPUS AKUN "${namaPegawai.toUpperCase()}"?\n\nTindakan ini tidak bisa dibatalkan.`);
         if (!konfirmasi) return;
 
@@ -323,7 +485,6 @@
         if (errDelete) return alert('Gagal menghapus akun pegawai dari sistem.');
         
         if (filterPicId === idPegawai) filterPicId = null;
-        
         await memuatDataAwal();
         renderDaftarHapusStaf(); 
     }
@@ -424,25 +585,68 @@
                     ${t.completed_at ? `<div class="text-green-600"><span class="font-bold">Selesai:</span> ${formatWaktu(t.completed_at)}</div>` : ''}
                 </div>
             `;
-            let keterangan = t.status === 'Hold' && t.alasan_hold ? `<span class="text-orange-600 font-medium">${t.alasan_hold}</span>` : `<span class="text-gray-400">-</span>`;
+
+            // --- LOGIKA TAMPILAN KETERANGAN & TOMBOL PROGRES / HOLD ---
+            let keteranganParts = [];
+
+            // 1. Jika status Hold, tampilkan alasan hold + tombol edit alasan (untuk PIC/Admin)
+            if (t.status === 'Hold') {
+                const teksAlasan = t.alasan_hold ? escapeHTML(t.alasan_hold) : '<span class="italic text-orange-500">Belum ada alasan hold</span>';
+                const btnEditHold = canEdit 
+                    ? `<button onclick="bukaModalHold(${t.id})" class="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-orange-700 bg-orange-100 hover:bg-orange-600 hover:text-white px-2 py-0.5 rounded transition-colors">✎ Ubah Alasan Hold</button>` 
+                    : '';
+                keteranganParts.push(`
+                    <div class="text-orange-700 font-medium text-xs bg-orange-50 border border-orange-200 rounded-md p-2">
+                        <div><span class="font-bold">Alasan Hold:</span> ${teksAlasan}</div>
+                        ${btnEditHold}
+                    </div>
+                `);
+            }
+
+            // 2. Tampilkan riwayat keterangan progres jika ada
+            if (t.keterangan_proses && t.keterangan_proses.trim() !== '') {
+                keteranganParts.push(`<div class="text-xs text-gray-700 bg-blue-50/70 border border-blue-100 rounded-md p-2 whitespace-pre-line leading-relaxed">${escapeHTML(t.keterangan_proses)}</div>`);
+            }
+
+            // 3. Tombol tambah keterangan HANYA muncul jika status == 'Berproses' DAN user adalah PIC atau Admin
+            if (t.status === 'Berproses' && canEdit) {
+                keteranganParts.push(`
+                    <button onclick="bukaModalProgres(${t.id})" class="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-100 hover:bg-blue-600 hover:text-white px-2.5 py-1 rounded-md transition-colors shadow-sm">
+                        <span>+ Tambah Progres</span>
+                    </button>
+                `);
+            }
+
+            let keteranganHTML = keteranganParts.length > 0
+                ? `<div class="space-y-2">${keteranganParts.join('')}</div>`
+                : `<span class="text-gray-400">-</span>`;
             
             taskList.innerHTML += `<tr class="border-b hover:bg-gray-50">
-                <td class="p-4 align-top"><div class="font-semibold text-gray-800 leading-tight">${t.judul_tugas}</div><div class="text-xs text-blue-600 font-bold mt-1 uppercase">${t.kategori}</div></td>
-                <td class="p-4 align-top font-medium text-gray-800">${namaPic}</td><td class="p-4 align-top">${statusHTML}</td><td class="p-4 align-top">${historyHTML}</td><td class="p-4 align-top text-sm">${keterangan}</td></tr>`;
+                <td class="p-4 align-top"><div class="font-semibold text-gray-800 leading-tight">${escapeHTML(t.judul_tugas)}</div><div class="text-xs text-blue-600 font-bold mt-1 uppercase">${escapeHTML(t.kategori)}</div></td>
+                <td class="p-4 align-top font-medium text-gray-800">${namaPic}</td>
+                <td class="p-4 align-top">${statusHTML}</td>
+                <td class="p-4 align-top">${historyHTML}</td>
+                <td class="p-4 align-top text-sm">${keteranganHTML}</td></tr>`;
         });
     }
 
     async function updateStatus(taskId, newStatus) {
         const currentTask = tugasList.find(t => t.id === taskId); if (!currentTask) return;
-        let alasan = currentTask.alasan_hold || '';
         
-        if (newStatus === 'Hold') { alasan = prompt('Masukkan alasan Hold:'); if (alasan === null) { renderDashboard(); return; } } 
-        else if (newStatus === 'Selesai') { if (!confirm('Tandai tugas ini sebagai Selesai?')) { renderDashboard(); return; } }
+        // Jika dipilih Hold, buka Modal Alasan Hold (bukan prompt standar)
+        if (newStatus === 'Hold') {
+            bukaModalHold(taskId);
+            return;
+        }
+        
+        if (newStatus === 'Selesai') { 
+            if (!confirm('Tandai tugas ini sebagai Selesai?')) { renderDashboard(); return; } 
+        }
 
-        const now = new Date().toISOString(); let updates = { status: newStatus, alasan_hold: alasan };
+        const now = new Date().toISOString(); 
+        let updates = { status: newStatus, alasan_hold: currentTask.alasan_hold || '' };
         if (newStatus === 'Belum Dimulai') { updates.started_at = null; updates.hold_at = null; updates.completed_at = null; } 
         else if (newStatus === 'Berproses') { if (!currentTask.started_at) updates.started_at = now; updates.hold_at = null; updates.completed_at = null; } 
-        else if (newStatus === 'Hold') { if (!currentTask.started_at) updates.started_at = now; updates.hold_at = now; updates.completed_at = null; } 
         else if (newStatus === 'Selesai') { if (!currentTask.started_at) updates.started_at = now; updates.hold_at = null; updates.completed_at = now; }
 
         const { error } = await db.from('tugas').update(updates).eq('id', taskId);
